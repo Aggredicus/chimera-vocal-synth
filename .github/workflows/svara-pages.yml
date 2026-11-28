@@ -54,6 +54,8 @@ jobs:
         run: bun tests/audio-session-browser.ts
       - name: Test mobile and desktop recovery after suspended or failed audio processors
         run: bun tests/audio-recovery-browser.ts
+      - name: Assert four modes are audible and Bestiary is absent
+        run: bun tests/voice-modes-audibility-browser.ts
       - name: Upload versioned site artifact
         uses: actions/upload-artifact@v4
         with:
