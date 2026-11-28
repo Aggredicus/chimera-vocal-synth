@@ -38,11 +38,15 @@ function TopBar() {
   const setVolume = useStore((s) => s.setVolume);
   const mode = useStore((s) => s.mode);
   const setMode = useStore((s) => s.setMode);
-  const [load, setLoad] = useState(0);
+  const [health, setHealth] = useState(() => engine.audioHealth());
+  const startAudio = useStore((s) => s.start);
+  const startError = useStore((s) => s.startError);
+  const starting = useStore((s) => s.starting);
   useEffect(() => {
-    const id = setInterval(() => setLoad(engine.load), 500);
+    const id = setInterval(() => setHealth(engine.audioHealth()), 500);
     return () => clearInterval(id);
   }, []);
+  const load = health.load;
   return (
     <header className="topbar">
       <div className="brand">
@@ -70,6 +74,16 @@ function TopBar() {
           <span className="load" title="Share of the audio thread's time budget used by the simulation">
             Engine load {Math.round(load * 100)} %
           </span>
+        )}
+        {(health.error || startError) && (
+          <button className="audio-recover" type="button" disabled={starting}
+            title={health.error || startError || "Audio unavailable"}
+            onClick={() => void startAudio()}>
+            {starting ? "Reconnecting…" : "↻ Restart audio"}
+          </button>
+        )}
+        {started && !health.error && health.peak > 0.97 && (
+          <span className="audio-warning" title="Output is near digital clipping; lower Volume or Breath / Pressure">High audio level</span>
         )}
         <a className="repo-link" href="https://github.com/jamesondh/chimera-vocal-synth" target="_blank" rel="noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub">
           <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
