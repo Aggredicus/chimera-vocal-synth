@@ -103,22 +103,31 @@ export function scriptPhrases(text: string): Phrase[] {
   return phrases;
 }
 
+/** An optional spelling dictionary must not block a voice gesture on slow/offline Android. */
+async function warmDictionaryBriefly(ms=1200): Promise<void> {
+  if (g2p.loaded) return;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      g2p.load().then(()=>{},()=>{}),
+      new Promise<void>(resolve=>{timeout=setTimeout(resolve,ms)}),
+    ]);
+  } finally {
+    if(timeout!==undefined)clearTimeout(timeout);
+  }
+}
+
 export async function speakText(text: string, o: { ipa: boolean; body: BodyMix; rate: number; f0: number }): Promise<SpokenPlan | null> {
   if (!text.trim()) return null;
   const revision = ++speechRevision;
   let phrases: Phrase[];
   if (o.ipa) phrases = ipaToPhrases(text);
   else if (/[\u0900-\u097F]/u.test(text)) {
-    // Sanskrit script routes through the CHIMERA language frontend; Latin in the same input
-    // also routes through its existing English G2P without changing the English-only path.
-    try { await g2p.load(); } catch { /* fallback spelling rules are still available */ }
+    // Pure Devanagari is entirely native; do not fetch a large English dictionary.
+    if (/[A-Za-z]/u.test(text)) await warmDictionaryBriefly();
     phrases = scriptPhrases(text);
   } else {
-    try {
-      await g2p.load();
-    } catch {
-      // dictionary unavailable: the letter-to-sound rules still work
-    }
+    await warmDictionaryBriefly();
     phrases = g2p.toPhrases(text);
   }
   if (revision !== speechRevision || !phrases.length) return null;
