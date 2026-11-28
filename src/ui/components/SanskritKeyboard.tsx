@@ -250,11 +250,6 @@ export function SanskritKeyboard() {
   const vStart=Math.min(visual.length,p.start-startOffset),vEnd=Math.min(visual.length,p.end-startOffset);
 
   return createPortal(<>
-    <button type="button" className={"svara-kb-launch"+(visible?" svara-kb-launch-active":"")}
-      aria-label={visible?"Hide compact Sanskrit keyboard":"Open compact Sanskrit keyboard"}
-      aria-expanded={visible} onClick={()=>visible?close():openSanskritBoard(mode==="speak"?"speak":"sing")}>
-      <span aria-hidden="true">अ</span> {visible?"Hide keyboard":"Sanskrit keyboard"}
-    </button>
     {visible&&<aside ref={panel} className={"svara-kb-shell"+(layout.pinned?" svara-kb-pinned":" svara-kb-inline")+(layout.folded?" svara-kb-folded":"")}
       style={layout.pinned&&position?{left:position.left,top:position.top,right:"auto",bottom:"auto"}:undefined}
       aria-label="Compact Sanskrit keyboard" data-testid="sanskrit-keyboard">
