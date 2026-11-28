@@ -52,6 +52,8 @@ jobs:
         run: bun tests/song-studio-browser.ts
       - name: Stress all voice modes and measure post-limiter peak
         run: bun tests/audio-session-browser.ts
+      - name: Test mobile and desktop recovery after suspended or failed audio processors
+        run: bun tests/audio-recovery-browser.ts
       - name: Upload versioned site artifact
         uses: actions/upload-artifact@v4
         with:
