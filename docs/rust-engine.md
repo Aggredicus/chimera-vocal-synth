@@ -1,5 +1,11 @@
 # The engine in Rust
 
+
+> **Historical design document:** Bestiary and non-human creature audio were removed from the
+> maintained Svara × CHIMERA fork on 2026-11-28. References below to creature models,
+> animal voices, their UI or tests describe the original upstream design, **not** this build.
+> For the current product modes, see [the README](../README.md).
+
 *Design, 2026-11-05. Written before the port; the "Status" section at the end records what shipped.*
 
 ## Why

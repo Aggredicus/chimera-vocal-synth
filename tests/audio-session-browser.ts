@@ -37,10 +37,6 @@ try {
       await page.getByRole("button",{name:"Play beat",exact:true}).click();
       await page.waitForTimeout(240);
       await sample();
-      await page.getByRole("radio",{name:"Bestiary"}).click();
-      await page.locator(".act-call").first().click();
-      await page.waitForTimeout(200);
-      await sample();
       await page.getByRole("radio",{name:"Speak"}).click();
       await page.locator(".sanskrit-phone").nth(4).click();
       await page.waitForTimeout(220);
@@ -76,7 +72,7 @@ try {
     const peaks=health.map(h=>h.peak);
     const end=await page.evaluate(()=>({width:document.documentElement.scrollWidth,viewport:innerWidth}));
     assert.ok(end.width<=end.viewport+6,"No viewport overflow");
-    console.log("PASS "+width+"px: "+health.length+" post-master samples, peak "+Math.max(...peaks).toFixed(3)+", repeated 5-mode transitions");
+    console.log("PASS "+width+"px: "+health.length+" post-master samples, peak "+Math.max(...peaks).toFixed(3)+", repeated 4-mode transitions");
     await page.close();
   }
 } finally {await browser.close();}

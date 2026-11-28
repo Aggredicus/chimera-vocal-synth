@@ -5,7 +5,7 @@
 import workletUrl from "../worklet/processor.ts?worker&url";
 import { chimeraModule } from "../wasm/chimera.ts";
 import { preferPlaybackSession } from "./session.ts";
-import type { ToWorklet, FromWorklet, TelemetryMessage, PlannedMessage, CreatureTelemetryMessage } from "../worklet/protocol.ts";
+import type { ToWorklet, FromWorklet, TelemetryMessage, PlannedMessage } from "../worklet/protocol.ts";
 import type { BodyMix } from "../wasm/types.ts";
 import type { HumanArtic } from "../wasm/types.ts";
 import type { VoiceSource } from "../wasm/types.ts";
@@ -29,7 +29,6 @@ export class AudioEngine {
   latest: TelemetryMessage | null = null;
   /** performance.now() when `latest` arrived */
   private latestAt = 0;
-  latestCreature: CreatureTelemetryMessage | null = null;
   /** load of the most recent telemetry of either kind */
   load = 0;
   sampleRate = 48000;
@@ -37,7 +36,6 @@ export class AudioEngine {
   private pendingArtic: Partial<HumanArtic> | null = null;
   private pendingTipFree: boolean | undefined;
   private pendingSource: Partial<VoiceSource> | null = null;
-  private pendingCParams: Record<string, number> | null = null;
   private flushScheduled = false;
   private readyListeners = new Set<() => void>();
   private plannedListeners = new Set<(p: PlannedMessage) => void>();
@@ -130,7 +128,7 @@ export class AudioEngine {
       catch { /* stale/disconnected nodes */ }
       this.node = null; this.ctx = null; this.master = null; this.safety = null; this.micIn = null;
       this.tap = null; this.analyser = null; this.analyserFast = null; this.analyserScope = null;
-      this.latest = null; this.latestCreature = null; this.lastPlan = null; this.load = 0;
+      this.latest = null; this.lastPlan = null; this.load = 0;
       await old.close().catch(() => {});
     }
     this.error = null;
@@ -220,13 +218,9 @@ export class AudioEngine {
       if (m.type === "telemetry") {
         this.latest = m;
         this.latestAt = performance.now();
-        this.latestCreature = null;
         this.load = m.load;
         for (const l of this.listeners) l(m);
-      } else if (m.type === "ctelemetry") {
-        this.latestCreature = m;
-        this.latest = null;
-        this.load = m.load;
+
       } else if (m.type === "planned") {
         this.lastPlan = m;
         for (const l of this.plannedListeners) l(m);
@@ -272,26 +266,6 @@ export class AudioEngine {
     const id = ++this.speakId;
     this.send({ type: "schedule", gestures: plan.gestures, segments: plan.segments, end: plan.end, id, replace });
     return id;
-  }
-
-  /** Switch voice ("human" or a creature id), starting the creature from the given settings. */
-  setCreature(id: string, params?: Record<string, number>): void {
-    // settings still waiting for the next frame belong to the previous creature
-    this.pendingCParams = null;
-    this.send({ type: "creature", id, params });
-  }
-
-  setCreatureParams(values: Record<string, number>): void {
-    this.pendingCParams = { ...(this.pendingCParams ?? {}), ...values };
-    this.scheduleFlush();
-  }
-
-  playCall(id: string, pitch?: number, amp?: number): void {
-    this.send({ type: "call", id, pitch, amp });
-  }
-
-  stopCall(): void {
-    this.send({ type: "stopCall" });
   }
 
   stopSpeech(): void {
@@ -397,10 +371,6 @@ export class AudioEngine {
       if (this.pendingSource) {
         this.send({ type: "source", values: this.pendingSource });
         this.pendingSource = null;
-      }
-      if (this.pendingCParams) {
-        this.send({ type: "cparams", values: this.pendingCParams });
-        this.pendingCParams = null;
       }
     };
     if (typeof requestAnimationFrame === "function") requestAnimationFrame(flush);

@@ -2,7 +2,7 @@
 
 Mockups for the redesign in issue #2. The look comes from the NORAD screens in WarGames (1983), and the colour-coded controls from the Teenage Engineering OP-1. Open `index.html` in a browser; the mode tabs at the top of each page link the screens together.
 
-Every screen is drawn from real engine output (the TypeScript engine at `c9020c3`). The head outlines follow `src/ui/render/anatomy.ts`. The pressure, pitch, spectra, gestural score, beat and creature call are simulated, not drawn by hand.
+Every screen is drawn from real engine output (the TypeScript engine at `c9020c3`). The head outlines follow `src/ui/render/anatomy.ts`. The pressure, pitch, spectra, gestural score and beat are simulated, not drawn by hand.
 
 ## Colours
 
@@ -13,7 +13,7 @@ Every screen is drawn from real engine output (the TypeScript engine at `c9020c3
 ## Rebuild
 
 ```sh
-bun docs/mockups/gen/play.ts        # also speak, sing, beatbox, bestiary, index → docs/mockups/<name>.html
+bun docs/mockups/gen/play.ts        # also speak, sing, beatbox, index → docs/mockups/<name>.html
 bun docs/mockups/gen/shoot.ts "$PWD/docs/mockups/play.html" /tmp/play 2   # screenshot at 2×
 ```
 

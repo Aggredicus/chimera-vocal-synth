@@ -1,4 +1,4 @@
-//! `chimera render …`: ports of `tools/render-{speech,text,song,beatbox,creature,vowels}.ts`.
+//! `chimera render …`: ports of `tools/render-{speech,text,song,beatbox,vowels}.ts`.
 
 use crate::js::{fixed, num, pad_end, pad_start};
 use crate::{Ctx, FS, arg, body, body_mix, peak, repo_path, wav_name};
@@ -7,9 +7,6 @@ use chimera::anatomy::human::{ArticKey, BodyMix, N_ARTIC};
 use chimera::analysis::pitch::{YinOpts, yin_pitch};
 use chimera::control::beat_player::BeatPlayer;
 use chimera::control::score::Gesture;
-use chimera::creatures::types::ParamRole;
-use chimera::creatures::voice::CreatureVoice;
-use chimera::creatures::{CREATURES, creature_by_id};
 use chimera::math::{js_max, js_min, js_round, log10};
 use chimera::phonetics::beatbox::{BEAT_PRESETS, BEAT_SOUNDS, BeatStep, beat_ready, parse_beat};
 use chimera::phonetics::english::EnglishG2P;
@@ -716,90 +713,6 @@ pub fn beatbox(ctx: &Ctx, a: &[String]) -> Result<(), String> {
         fixed(total as f64 / FS, 2),
         fixed(peak(&out), 3)
     );
-    Ok(())
-}
-
-/// A creature's sustained note and calls; level, stability and pitch.
-/// `render creature [creatureId] [outdir]`
-pub fn creature(ctx: &Ctx, a: &[String]) -> Result<(), String> {
-    let id = arg(a, 0, "songbird");
-    let out_dir = arg(a, 1, "out/creatures");
-    let def = creature_by_id(id).ok_or_else(|| {
-        format!(
-            "unknown creature {id}; have {}",
-            CREATURES
-                .iter()
-                .map(|c| c.id)
-                .collect::<Vec<_>>()
-                .join(", ")
-        )
-    })?;
-    let mut v = CreatureVoice::new(def, FS, &[]);
-    let mut out: Vec<f32> = Vec::new();
-    let t = Instant::now();
-    let render_for =
-        |v: &mut CreatureVoice, out: &mut Vec<f32>, sec: f64| -> std::ops::Range<usize> {
-            let n = js_round(sec * FS) as usize;
-            let start = out.len();
-            out.resize(start + n, 0.0);
-            for block in out[start..].chunks_mut(128) {
-                v.render(block);
-            }
-            start..start + n
-        };
-    // sustained note at the default pitch
-    let pitch_param = def.params.iter().find(|p| p.role == Some(ParamRole::Pitch));
-    let voices = def.param_index("voices");
-    if let Some(k) = voices {
-        v.set_params(&[(k, 0.0)]); // single voice for the pitch check
-    }
-    v.set_gate(1.0);
-    let sus = render_for(&mut v, &mut out, 1.2);
-    v.set_gate(0.0);
-    render_for(&mut v, &mut out, 0.4);
-    if let Some(k) = voices {
-        v.set_params(&[(k, 0.5)]);
-    }
-    let mut pitch_report = String::new();
-    if let Some(p) = pitch_param {
-        let s = sus.start + js_round(0.6 * FS) as usize;
-        let frame: Vec<f64> = out[s..s + 4096].iter().map(|&x| x as f64).collect();
-        let est = yin_pitch(
-            &frame,
-            FS,
-            YinOpts {
-                min_f0: Some(js_max(20.0, p.min * 0.5)),
-                max_f0: Some(js_min(12000.0, p.max * 2.0)),
-                ..Default::default()
-            },
-        );
-        pitch_report = format!(
-            "target {} Hz, measured {} Hz (aperiodicity {})",
-            num(p.default),
-            fixed(est.f0, 1),
-            fixed(est.aperiodicity, 2)
-        );
-    }
-    for call in &def.calls {
-        v.play_call_id(call.id, None, 1.0);
-        let dur = call.keys[call.keys.len() - 1].t + 0.5;
-        render_for(&mut v, &mut out, dur);
-    }
-    let ms = ms_since(t);
-    let total = out.len() as f64;
-    let bad = out.iter().filter(|x| !x.is_finite()).count();
-    let file = format!("{out_dir}/{id}.wav");
-    ctx.write_wav(&file, &out)?;
-    println!(
-        "{}: {} s in {} ms ({}% RT, internal {} Hz)  peak {}  non-finite {bad}",
-        def.name,
-        fixed(total / FS, 1),
-        fixed(ms, 0),
-        fixed(ms / 1000.0 / (total / FS) * 100.0, 1),
-        num(v.fs),
-        fixed(peak(&out), 3)
-    );
-    println!("  {pitch_report}");
     Ok(())
 }
 

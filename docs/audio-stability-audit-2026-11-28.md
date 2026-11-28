@@ -33,7 +33,7 @@ The protection is deliberately downstream of the acoustic simulator: **no DSP su
 
 CI build compiles the original Rust FDTD → WASM pipeline, TypeScript, Vite, Sanskrit phonetics, uploaded-song score and audio playback. New Chrome-based QA on **390px** and **1440px** viewports:
 
-- Repeats **Speak → Sing → Play → Beatbox → Bestiary → Speak** across three cycles, plus recording cancellation followed by another Sanskrit voice and male/female/child body changes. Uses actual user-facing controls and starts the physical engine every time.
+- Repeats **Speak → Sing → Play → Beatbox → Speak** across three cycles, plus recording cancellation followed by another Sanskrit voice and male/female/child body changes. Uses actual user-facing controls and starts the physical engine every time.
 - Checks that the engine remains running with no reported worklet error, no unhandled JS errors, no viewport overflow and finite, bounded post-output peak.
 - A separate test explicitly suspends the real AudioContext, verifies next-voice resume, injects an authentic `processorerror` callback via a **test-only browser constructor wrapper** and clicks **Restart audio** to verify that an entirely new node is created and another Sanskrit phone plays. No debug controls or test injection methods are shipped in the live app.
 
@@ -54,6 +54,6 @@ Additional recovery tests are required to pass before merging. A 5–15 minute r
 
 1. Start Speak with Sanskrit क/ख/घ/ङ and rapid alternation. Switch to Sing and hear a tune.
 2. Open Song Studio; play its demo and an audio-derived performance. Cancel a head-video recording and try another voice.
-3. Switch to Beatbox with Mic FX toggled; stop, switch to Bestiary, play a call; return to Speak.
+3. Switch to Beatbox with Mic FX toggled; stop and return to Speak.
 4. Repeat the sequence at least 5 times, including backgrounding the app and returning. No phantom Stop, silence, frozen waveform or cumulative distortion should result.
 5. Observe output peaks and engine load; take note of anything near full scale or recurrent errors. Compare headphones and speaker with phone's system volume moderate.

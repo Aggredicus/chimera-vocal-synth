@@ -1,5 +1,11 @@
 # Architecture: the acoustic model
 
+
+> **Historical design document:** Bestiary and non-human creature audio were removed from the
+> maintained Svara × CHIMERA fork on 2026-11-28. References below to creature models,
+> animal voices, their UI or tests describe the original upstream design, **not** this build.
+> For the current product modes, see [the README](../README.md).
+
 How CHIMERA makes sound. This was the original design (moved here from `DESIGN.md`); the
 engine's real-time contract and the browser boundary are in [rust-engine.md](rust-engine.md),
 and the look in [ui-redesign.md](ui-redesign.md).

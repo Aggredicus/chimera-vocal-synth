@@ -22,7 +22,6 @@ usage: chimera <command> [args] [--float]
   render notes   <in.json> <out> [male|female|child] [--artic tracks.json] [--tele voice.tele]
                  (melody file; midi <= 0 is a rest; --artic also writes the articulators at 100 Hz)
   render beatbox [outdir] [preset name | pattern] [male|female|child] [bpm] [bars]
-  render creature [creatureId] [outdir]
   render vowels  [male|female|child] [out]
   syllables      \"lyrics\"    (what the language front ends read: one JSON syllable per sung note)
   diagnose       [outdir]
@@ -105,7 +104,6 @@ fn run(args: Vec<String>) -> Result<(), String> {
                 "song" => render::song(&ctx, rest),
                 "notes" => render::notes(&ctx, rest),
                 "beatbox" => render::beatbox(&ctx, rest),
-                "creature" => render::creature(&ctx, rest),
                 "vowels" => render::vowels(&ctx, rest),
                 _ => Err(format!("unknown render kind {kind:?}\n\n{USAGE}")),
             }

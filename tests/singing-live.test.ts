@@ -339,10 +339,9 @@ describe("settings that belong to one tab stay in it", () => {
     done();
   });
 
-  test("Whisper is kept through Bestiary and Beatbox too, and left alone when off", async () => {
+  test("Whisper is kept through Beatbox and left alone when off", async () => {
     const { st } = await recording();
     st().setSource({ voiced: false });
-    st().setMode("bestiary");
     st().setMode("beatbox");
     expect(st().source.voiced).toBe(true);
     st().setMode("play");
@@ -411,7 +410,7 @@ describe("a main button pressed before the audio is up", () => {
   test("a second press of Breathe while the audio starts turns it off again", async () => {
     const useStore = await store();
     const st = useStore.getState;
-    useStore.setState({ started: false, mode: "bestiary", hold: false });
+    useStore.setState({ started: false, mode: "play", hold: false });
     const first = st().toggleBreath();
     const second = st().toggleBreath();
     startAudio();
