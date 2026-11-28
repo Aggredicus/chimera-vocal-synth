@@ -1,7 +1,7 @@
 /** Small typed registry between the persistent floating keyboard and React-controlled
  * speech/singing textareas. A target writes via its React setter, NOT DOM value mutation.
  * Edits queued while switching modes apply once the destination component mounts. */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Caret, VoiceTextTarget } from "./sanskritKeyboardModel.ts";
 import { caretClamp } from "./sanskritKeyboardModel.ts";
 
@@ -14,7 +14,12 @@ const live = new Map<VoiceTextTarget, Editor>();
 const queued = new Map<VoiceTextTarget,string>();
 const carets = new Map<VoiceTextTarget,Caret>();
 export const BOARD_EVENT = "chimera-sanskrit-board";
-type BoardEventDetail = { kind: "open" | "change" | "focus"; target?: VoiceTextTarget };
+type BoardEventDetail = { kind: "open" | "change" | "focus" | "input-mode"; target?: VoiceTextTarget };
+let inputMode = { visible:false, device:false };
+export function keyboardInputMode(visible:boolean,device:boolean):void {
+  inputMode={visible,device};
+  signal("input-mode");
+}
 function signal(kind:BoardEventDetail["kind"],target?:VoiceTextTarget):void {
   if(typeof window!=="undefined") window.dispatchEvent(new CustomEvent<BoardEventDetail>(BOARD_EVENT,{detail:{kind,target}}));
 }
@@ -56,6 +61,7 @@ export function writeSanskritField(target:VoiceTextTarget,text:string, caret?:Ca
 }
 export function useSanskritTextField(target:VoiceTextTarget,text:string,setText:(value:string)=>void){
   const ref=useRef<HTMLTextAreaElement>(null);
+  const [readonly,setReadonly]=useState(()=>inputMode.visible&&!inputMode.device);
   const currentText=useRef(text);currentText.current=text;
   const write=useRef(setText);write.current=setText;
   useEffect(()=>{
@@ -69,8 +75,12 @@ export function useSanskritTextField(target:VoiceTextTarget,text:string,setText:
     return ()=>{if(live.get(target)===editor)live.delete(target);signal("change",target)};
   },[target]);
   useEffect(()=>{signal("change",target)},[target,text]);
+  useEffect(()=>listenBoard(e=>{
+    if(e.kind==="input-mode")setReadonly(inputMode.visible&&!inputMode.device);
+  }),[]);
   return {
     ref,
+    readOnly:readonly,
     "data-sanskrit-target":target,
     onFocus:()=>activateSanskritField(target),
     onSelect:()=>{
