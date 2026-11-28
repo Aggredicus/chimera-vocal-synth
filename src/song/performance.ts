@@ -80,6 +80,11 @@ export function toChimeraNotes(score: PerformanceScore, syllables: readonly Syll
   notes: SungNote[]; from: number[]; t0: number; heldGapSeconds: number;
 } {
   const clean = validateScore(score);
+  // AudioWorklet score planning allocates in proportion to note count and duration.
+  // Reject hostile or excessively large imported JSON before scheduling acoustic synthesis.
+  if (clean.notes.length > 600) throw Error("Maximum 600 notes per live performance; split longer songs");
+  if (clean.notes.length && clean.notes.at(-1)!.startSeconds + clean.notes.at(-1)!.durationSeconds - clean.notes[0].startSeconds > 600)
+    throw Error("Maximum 10 minutes per live performance; split longer songs");
   const fallback: Syllable = { text: "a", onset: [], nucleus: { ipa: "a" }, coda: [], wordEnd: true, phraseEnd: false };
   let heldGapSeconds = 0;
   const from: number[] = [];
