@@ -5,6 +5,7 @@ on:
     paths:
       - "crates/**"
       - "src/**"
+      - "tests/**"
       - "public/**"
       - "index.html"
       - "vite.config.ts"
