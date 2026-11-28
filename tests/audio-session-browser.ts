@@ -46,6 +46,21 @@ try {
       await page.waitForTimeout(220);
       await sample();
     }
+    // A video recorder must surrender its tracks and song score on cancellation,
+    // so the next speech function is never blocked by the previous head-video run.
+    await page.getByRole("radio",{name:"Sing"}).click();
+    await page.getByRole("button",{name:/Song → 3D voice studio/}).click();
+    await page.getByRole("button",{name:"Demo",exact:true}).click();
+    const record=page.getByRole("button",{name:/Record head video/});
+    if(await record.count()){
+      await record.click();
+      await page.getByRole("button",{name:/Cancel recording/}).waitFor({timeout:10000});
+      await page.waitForTimeout(190);
+      await page.getByRole("radio",{name:"Speak"}).click();
+      await page.locator(".sanskrit-phone").nth(3).click();
+      await page.waitForTimeout(200);
+      await sample();
+    }
     assert.deepEqual(errors,[],"No browser exceptions across 18 transitions: "+errors.join("; "));
     assert.equal(await page.getByRole("button",{name:"↻ Restart audio"}).count(),0,"No recovery should be necessary in ordinary use");
     const peaks=health.map(h=>h.peak);
