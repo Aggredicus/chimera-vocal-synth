@@ -298,6 +298,7 @@ function endDemo(): void {
   useSing.setState({ playing: null, at: -1 });
 }
 
+engine.onReset(() => stopSinging());
 engine.onPlanned((m) => {
   const d = demoRun;
   if (!d || m.id !== d.id) return;
