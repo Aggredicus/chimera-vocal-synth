@@ -1,7 +1,7 @@
 name: Build and publish CHIMERA-based Svara
 on:
   push:
-    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom]
+    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom, refactor/remove-bestiary-completely]
     paths:
       - "crates/**"
       - "src/**"
