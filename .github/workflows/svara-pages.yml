@@ -37,6 +37,14 @@ jobs:
         run: bun run typecheck
       - name: Build path-aware site
         run: bunx vite build --base /chimera-vocal-synth/
+      - name: Browser smoke test for Sanskrit speech and singing
+        run: |
+          bunx vite preview --host 127.0.0.1 --port 5318 > /tmp/chimera-preview.log 2>&1 &
+          for n in $(seq 1 35); do
+            curl -fsS http://127.0.0.1:5318/chimera-vocal-synth/ >/dev/null && break
+            sleep 2
+          done
+          bun tests/sanskrit-browser-smoke.ts
       - name: Upload versioned site artifact
         uses: actions/upload-artifact@v4
         with:
