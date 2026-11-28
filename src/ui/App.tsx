@@ -38,6 +38,7 @@ function TopBar() {
   const mode = useStore((s) => s.mode);
   const setMode = useStore((s) => s.setMode);
   const [health, setHealth] = useState(() => engine.audioHealth());
+  const [audioCopyMessage, setAudioCopyMessage] = useState("");
   const startAudio = useStore((s) => s.start);
   const startError = useStore((s) => s.startError);
   const starting = useStore((s) => s.starting);
@@ -83,6 +84,27 @@ function TopBar() {
         {started && !health.error && health.peak > 0.97 && (
           <span className="audio-warning" title="Output is near digital clipping; lower Volume or Breath / Pressure">High audio level</span>
         )}
+        <details className="audio-diagnostics">
+          <summary>Audio status</summary>
+          <div className="audio-diagnostics-body" role="region" aria-label="Local audio engine diagnostics">
+            <strong>Local audio diagnostics</strong>
+            <p>Engine: {health.running ? "Running" : "Not running"} · Context: {health.context}</p>
+            <p>Mode: {mode} · Load: {Math.round(health.load * 100)}% · Peak: {health.peak.toFixed(3)}</p>
+            <p>Sample rate: {health.sampleRate} Hz · Restarts: {health.restarts} · Mic FX: {health.micFX ? "On" : "Off"}</p>
+            {health.error && <p className="audio-diagnostics-error">Current error: {health.error}</p>}
+            {health.lastError && <p>Previous error: {health.lastError}</p>}
+            {startError && <p className="audio-diagnostics-error">Start failed: {startError}</p>}
+            <button type="button" onClick={() => {
+              const report = JSON.stringify({ mode, started, startError, audio: health }, null, 2);
+              if (!navigator.clipboard?.writeText) { setAudioCopyMessage("Select text and copy manually"); return; }
+              void navigator.clipboard.writeText(report)
+                .then(() => setAudioCopyMessage("Copied — paste into chat when reporting a failure"))
+                .catch(() => setAudioCopyMessage("Clipboard unavailable; use a screenshot"));
+            }}>Copy diagnostics</button>
+            <span className="audio-diagnostics-note">{audioCopyMessage}</span>
+            <small>No recording, text, or personal files are included in this report.</small>
+          </div>
+        </details>
         <a className="repo-link" href="https://github.com/jamesondh/chimera-vocal-synth" target="_blank" rel="noreferrer" aria-label="Source code on GitHub" title="Source code on GitHub">
           <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
             <path
