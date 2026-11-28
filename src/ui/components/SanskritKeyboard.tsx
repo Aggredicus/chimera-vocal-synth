@@ -68,7 +68,8 @@ export function SanskritKeyboard() {
     setTarget(key);refresh(key);setTools(false);setChoice(null);
     if(key==="speak" && mode!=="speak")setMode("speak");
     else if(key!=="speak" && mode!=="sing")setMode("sing");
-    if(key==="studio")window.dispatchEvent(new Event("chimera-open-song-studio"));
+    if(key==="studio") requestAnimationFrame(() =>
+      window.dispatchEvent(new Event("chimera-open-song-studio")));
   };
   useEffect(()=>listenBoard(e=>{
     if(e.kind==="open") {
