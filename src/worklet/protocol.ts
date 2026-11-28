@@ -3,7 +3,6 @@ import type { HumanArtic } from "../wasm/types.ts";
 import type { VoiceSource, VoiceTelemetry } from "../wasm/types.ts";
 import type { Segment, PlannedSegment } from "../wasm/types.ts";
 import type { Gesture } from "../wasm/types.ts";
-import type { CreatureTelemetry } from "../wasm/types.ts";
 import type { BeatStep, BodyMix } from "../wasm/types.ts";
 
 export interface PhraseMsg {
@@ -23,11 +22,6 @@ export type ToWorklet =
   /** gestures planned on the main thread with times relative to "now" (the worklet adds its clock) */
   | { type: "schedule"; gestures: Gesture[]; segments: PlannedSegment[]; end: number; id: number; replace: boolean; lead?: number }
   | { type: "stopSpeech" }
-  /** switch the active voice: "human" or a creature id */
-  | { type: "creature"; id: string; params?: Record<string, number> }
-  | { type: "cparams"; values: Record<string, number> }
-  | { type: "call"; id: string; pitch?: number; amp?: number }
-  | { type: "stopCall" }
   /** beatbox sequencer: any subset of its state */
   | { type: "beat"; steps?: (BeatStep | null)[]; bpm?: number; swing?: number; playing?: boolean }
   /** end the open-ended gestures with this tag now (a sung note released) */
@@ -55,15 +49,8 @@ export interface PlannedMessage {
   segments: PlannedSegment[];
 }
 
-export interface CreatureTelemetryMessage {
-  type: "ctelemetry";
-  t: CreatureTelemetry;
-  load: number;
-}
-
 export type FromWorklet =
-  | { type: "ready"; sampleRate: number; body: BodyMix; nPh: number; nOr: number; creature: string }
+  | { type: "ready"; sampleRate: number; body: BodyMix; nPh: number; nOr: number }
   | TelemetryMessage
-  | CreatureTelemetryMessage
   | PlannedMessage
   | { type: "error"; message: string };
