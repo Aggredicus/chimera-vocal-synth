@@ -60,9 +60,11 @@ export function SongStudio() {
   const start = useStore(s => s.start);
   const body = useStore(s => s.body);
   const syllables = useMemo(() => lyricsToSyllables(score.lyrics), [score.lyrics]);
-  const prepared = useMemo(() => {
-    try { return toChimeraNotes(score, syllables); } catch { return null; }
+  const prep = useMemo(() => {
+    try { return { value: toChimeraNotes(score, syllables), error: "" }; }
+    catch (e) { return { value: null, error: e instanceof Error ? e.message : String(e) }; }
   }, [score, syllables]);
+  const prepared = prep.value;
 
   useEffect(() => () => {
     worker.current?.terminate();
@@ -80,7 +82,7 @@ export function SongStudio() {
   };
   const playback = async (record = false) => {
     if (playing || pending) { stop(); return; }
-    if (!prepared?.notes.length) { setStatus("No notes available. Load audio or use the demo score."); return; }
+    if (!prepared?.notes.length) { setStatus(prep.error || "No notes available. Load audio or use the demo score."); return; }
     const token = ++request.current;
     const k = record ? ++take.current : take.current;
     let mine: Clip | null = null;
