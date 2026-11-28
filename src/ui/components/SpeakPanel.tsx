@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { skippedLines } from "../skipped.ts";
 import { useStore } from "../store.ts";
-import { speakText, speakPhrases, stopSpeaking, onPlan, currentPlan, spokenWordNow, speakingNow } from "../speech.ts";
+import { speakText, speakPhrases, scriptPhrases, stopSpeaking, onPlan, currentPlan, spokenWordNow, speakingNow } from "../speech.ts";
 import { mouthWords } from "../mouthWords.ts";
 import { tokenizeIpa } from "../../wasm/engine.ts";
 import { Menu, Slider } from "./Controls.tsx";
@@ -14,7 +14,7 @@ import type { InfoFn, SlotsFn } from "./AnatomyView.tsx";
 import { V } from "../colors.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 
-const EXAMPLES = ["Hello. Can you hear me?", "She sells sea shells by the sea shore.", "Every sound here is air moving through a throat.", "The quick brown fox jumps over the lazy dog."];
+const EXAMPLES = ["Hello. Can you hear me?", "She sells sea shells by the sea shore.", "Every sound here is air moving through a throat.", "ॐ नमः शिवाय।", "सर्वे भवन्तु सुखिनः।", "The quick brown fox jumps over the lazy dog."];
 
 // IPA pulmonic consonant chart (rows = manner, columns = place); empty cells are null
 const PLACES = ["Bilabial", "Labiodental", "Dental", "Alveolar", "Postalveolar", "Retroflex", "Palatal", "Velar", "Uvular", "Pharyngeal", "Glottal"];
@@ -114,6 +114,49 @@ function ConsonantChart(props: { onPad: (c: string) => void }) {
   );
 }
 
+/** Sanskrit is not pronounced through a separate JS sampler. Each key invokes the same Rust
+ * Sanskrit -> Syllable -> Plan -> moving-airway pipeline as the main Sing and Speak controls. */
+const SANSKRIT_VARGAS = [
+  [["क","ka"],["ख","kha"],["ग","ga"],["घ","gha"],["ङ","ṅa"]],
+  [["च","ca"],["छ","cha"],["ज","ja"],["झ","jha"],["ञ","ña"]],
+  [["ट","ṭa"],["ठ","ṭha"],["ड","ḍa"],["ढ","ḍha"],["ण","ṇa"]],
+  [["त","ta"],["थ","tha"],["द","da"],["ध","dha"],["न","na"]],
+  [["प","pa"],["फ","pha"],["ब","ba"],["भ","bha"],["म","ma"]],
+] as const;
+const SANSKRIT_VOWELS = [
+  ["अ","","a"],["आ","ा","ā"],["इ","ि","i"],["ई","ी","ī"],["उ","ु","u"],["ऊ","ू","ū"],
+  ["ऋ","ृ","ṛ"],["ए","े","e"],["ऐ","ै","ai"],["ओ","ो","o"],["औ","ौ","au"]
+] as const;
+const SANSKRIT_OTHER = [
+  ["य","ya"],["र","ra"],["ल","la"],["व","va"],["श","śa"],["ष","ṣa"],["स","sa"],["ह","ha"]
+] as const;
+
+function SanskritGrid(props: { vowel: string; onVowel: (vowel: string) => void; onPad: (letter: string) => void }) {
+  return (
+    <div className="sanskrit-phonetics">
+      <div className="sanskrit-vowels" role="group" aria-label="Sanskrit vowel to pronounce after each consonant">
+        {SANSKRIT_VOWELS.map(([dev,,name]) => (
+          <Chip key={dev} on={props.vowel === dev} onClick={() => props.onVowel(dev)} title={name + " · play the vowel"}>{dev}</Chip>
+        ))}
+      </div>
+      <div className="sanskrit-vargas" role="group" aria-label="Five Sanskrit consonant families">
+        {SANSKRIT_VARGAS.flatMap((row,i) => row.map(([dev,name]) => (
+          <button type="button" className="sanskrit-phone" key={dev} onClick={() => props.onPad(dev)}
+            aria-label={name + " · " + ["velar","palatal","retroflex","dental","labial"][i]}>
+            <b lang="sa">{dev}</b><small>{name}</small>
+          </button>
+        )))}
+      </div>
+      <div className="sanskrit-vowels" role="group" aria-label="Sanskrit semivowels and sibilants">
+        {SANSKRIT_OTHER.map(([dev,name]) => (
+          <Chip key={dev} toggle={false} onClick={() => props.onPad(dev)} title={name}>{dev}</Chip>
+        ))}
+      </div>
+      <p className="dim">Sound comes from CHIMERA’s modeled lungs, vocal folds and airway. Sanskrit pronunciation is preliminary; Vedic accents and syllabic ṛ/ḷ need calibration.</p>
+    </div>
+  );
+}
+
 /** Whether speech is sounding, polled each frame (re-renders only when it changes). */
 function useSpeaking(): boolean {
   const [on, setOn] = useState(false);
@@ -140,6 +183,8 @@ export function SpeakRight() {
   const [busy, setBusy] = useState(false);
   const [trans, setTrans] = useState(currentPlan()?.transcription ?? "");
   const [vowel, setVowel] = useState("ɑ");
+  const [sanskritVowel, setSanskritVowel] = useState("अ");
+  const [chartMode, setChartMode] = useState<"sanskrit" | "ipa">("sanskrit");
   const speaking = useSpeaking();
   useEffect(() => onPlan((p) => setTrans(p?.transcription ?? "")), []);
   // in IPA mode: the symbols in the box that the voice will not say, updated as the text changes
@@ -162,7 +207,17 @@ export function SpeakRight() {
     speakPhrases([{ segments: tokenizeIpa(`ˈ${vowel}${c}${vowel}`), intonation: "flat" }], { body, rate, f0 });
   };
 
-  const press = () => (speaking ? stopSpeaking() : void speak());
+  const playSanskrit = async (text: string) => {
+    await start();
+    if (!useStore.getState().started) return;
+    const phrases = scriptPhrases(text);
+    if (phrases.length) speakPhrases(phrases, { body, rate, f0 });
+  };
+  const sanskritLetter = (letter: string) => {
+    const marker = SANSKRIT_VOWELS.find(([v]) => v === sanskritVowel)?.[1] ?? "";
+    void playSanskrit(letter + marker);
+  };
+    const press = () => (speaking ? stopSpeaking() : void speak());
 
   return (
     <div className="right right-speak">
@@ -197,8 +252,8 @@ export function SpeakRight() {
               }}
               rows={2}
               spellCheck={!ipa}
-              aria-label={ipa ? "IPA to speak" : "Text to speak"}
-              placeholder={ipa ? "Type IPA, for example ˈhɛloʊ" : "Type something for the voice to say"}
+              aria-label={ipa ? "IPA to speak" : "Text to speak in English or Devanagari Sanskrit"}
+              placeholder={ipa ? "Type IPA, for example ˈhɛloʊ" : "English or Sanskrit: ॐ नमः शिवाय।"}
             />
           </div>
           <div className="say-row">
@@ -222,19 +277,22 @@ export function SpeakRight() {
       </Screen>
       <Screen
         className="s-chart"
-        title="Consonants"
-        sub="Between two vowels"
+        title="Phonemes"
+        sub={chartMode === "sanskrit" ? "Five Sanskrit places · one CHIMERA airway" : "IPA consonants · between two vowels"}
         tools={
-          <div className="vowel-pick" role="group" aria-label="Vowel around it">
-            {["ɑ", "i", "u", "ə"].map((v) => (
-              <Chip key={v} on={vowel === v} onClick={() => setVowel(v)} className="ipa-chip">
-                {v}
-              </Chip>
+          <div className="vowel-pick" role="group" aria-label="Phoneme chart">
+            <Chip on={chartMode === "sanskrit"} onClick={() => setChartMode("sanskrit")}>Sanskrit</Chip>
+            <Chip on={chartMode === "ipa"} onClick={() => setChartMode("ipa")}>IPA</Chip>
+            {chartMode === "ipa" && ["ɑ", "i", "u", "ə"].map((v) => (
+              <Chip key={v} on={vowel === v} onClick={() => setVowel(v)} className="ipa-chip">{v}</Chip>
             ))}
           </div>
         }
       >
-        <ConsonantChart onPad={(c) => void pad(c)} />
+        {chartMode === "sanskrit" ?
+          <SanskritGrid vowel={sanskritVowel} onVowel={(v) => { setSanskritVowel(v); void playSanskrit(v); }} onPad={sanskritLetter} /> :
+          <ConsonantChart onPad={(c) => void pad(c)} />
+        }
       </Screen>
       <Screen className="s-tube" title="Tube" sub="Glottis to lips">
         <TubeView />
