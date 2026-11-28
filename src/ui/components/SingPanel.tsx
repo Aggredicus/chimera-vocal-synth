@@ -9,6 +9,7 @@ import { Keys, MidiButton } from "./Keys.tsx";
 import { ActionBar, PrimaryButton } from "./ActionBar.tsx";
 import { Menu } from "./Controls.tsx";
 import { PianoRoll } from "./PianoRoll.tsx";
+import { SongStudio } from "./SongStudio.tsx";
 import { SpectrumView } from "./SpectrumView.tsx";
 import { Chip, Screen } from "./Screen.tsx";
 import { EncoderPages } from "./Encoder.tsx";
@@ -261,6 +262,9 @@ export function SingRight() {
   return (
     <div className="right right-sing">
       <SingActions />
+      <Screen className="s-studio" title="Song studio" sub="Local · import / analyze / edit / animate">
+        <SongStudio />
+      </Screen>
       <Screen className="s-roll" title="Pitch">
         <PianoRoll />
       </Screen>
