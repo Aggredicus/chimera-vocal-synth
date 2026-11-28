@@ -1,6 +1,6 @@
 [package]
 name = "chimera"
-description = "CHIMERA physical-modelling voice engine: airway acoustics, anatomy, phonetics, creatures"
+description = "CHIMERA physical-modelling voice engine: airway acoustics, anatomy, phonetics"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
