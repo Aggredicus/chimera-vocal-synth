@@ -41,6 +41,7 @@ export class AudioEngine {
   private flushScheduled = false;
   private readyListeners = new Set<() => void>();
   private plannedListeners = new Set<(p: PlannedMessage) => void>();
+  private resetListeners = new Set<() => void>();
   /** most recent planned utterance (for timelines) */
   lastPlan: PlannedMessage | null = null;
   private speakId = 0;
@@ -106,6 +107,7 @@ export class AudioEngine {
     // A worklet that traps no longer processes messages; discarding the entire graph is
     // essential before constructing a new voice. Stop all old outputs, including a recorder tap.
     if (this.ctx) {
+      this.signalReset();
       const old = this.ctx;
       try { this.node?.disconnect(); this.master?.disconnect(); this.micIn?.disconnect(); this.safety?.disconnect(); }
       catch { /* stale/disconnected nodes */ }
@@ -192,6 +194,7 @@ export class AudioEngine {
     node.onprocessorerror = () => {
       if (this.node !== node) return;
       this.error = "The audio processor stopped; restart a voice to recover";
+      this.signalReset();
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
     };
     node.port.onmessage = (e: MessageEvent<FromWorklet>) => {
@@ -214,6 +217,7 @@ export class AudioEngine {
         for (const l of this.readyListeners) l();
       } else if (m.type === "error") {
         this.error = m.message;
+        this.signalReset();
         master.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
         console.error("worklet:", m.message);
       }
@@ -227,6 +231,18 @@ export class AudioEngine {
   onTelemetry(l: Listener): () => void {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
+  }
+
+  /** Notify voice owners when their active worklet is lost. Cancel stale buttons/recordings. */
+  onReset(l: () => void): () => void {
+    this.resetListeners.add(l);
+    return () => this.resetListeners.delete(l);
+  }
+
+  private signalReset(): void {
+    for (const l of this.resetListeners) {
+      try { l(); } catch (error) { console.warn("Audio reset listener:", error); }
+    }
   }
 
   onPlanned(l: (p: PlannedMessage) => void): () => void {
