@@ -183,7 +183,7 @@ export function SongStudio() {
     } catch (err) { setStatus("Invalid score: " + String(err)); }
   };
   const edit = (i: number, patch: Partial<PerformanceNote>) => {
-    try { setScore(prev => updateNote(prev, i, patch)); }
+    try { setScore(updateNote(score, i, patch)); }
     catch (e) { setStatus("Edit rejected: " + String(e)); }
   };
   const transpose = (semitones: number) => {
@@ -196,7 +196,7 @@ export function SongStudio() {
     const last = score.notes.at(-1);
     setScore(prev => validateScore({ ...prev, notes: [...prev.notes, {
       midi: last?.midi ?? 60, startSeconds: +(last ? last.startSeconds + last.durationSeconds : 0).toFixed(3),
-      durationSeconds: 0.5, confidence: 1, syllableIndex: Math.min(syllables.length - 1, (last?.syllableIndex ?? -1) + 1),
+      durationSeconds: 0.5, confidence: 1, syllableIndex: Math.max(0, Math.min(syllables.length - 1, (last?.syllableIndex ?? -1) + 1)),
     }]}));
     setPage(Math.floor(score.notes.length / PAGE_SIZE));
   };
