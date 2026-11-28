@@ -44,6 +44,18 @@ describe("Local imported performance scores", () => {
     expect(prepared.notes[2].syl.phraseEnd).toBe(true);
     expect(updateNote({...base,notes},0,{midi:62}).notes[0].midi).toBe(62);
   });
+  test("oversized scores cannot exhaust live WASM planning",()=>{
+    const original=blankScore();
+    const longNotes=Array.from({length:601},(_,i)=>({
+      midi:60,startSeconds:i*0.2,durationSeconds:0.2,confidence:1,syllableIndex:0
+    }));
+    expect(()=>toChimeraNotes(validateScore({...original,notes:longNotes}),SYLS)).toThrow("Maximum 600 notes");
+    const hugeGap=[
+      {midi:60,startSeconds:0,durationSeconds:0.5,confidence:1,syllableIndex:0},
+      {midi:62,startSeconds:900,durationSeconds:0.5,confidence:1,syllableIndex:1}
+    ];
+    expect(()=>toChimeraNotes(validateScore({...original,notes:hugeGap}),SYLS)).toThrow("Maximum 10 minutes");
+  });
   test("fallback when no lyrics preserves note pitch",()=>{
     const score=validateScore({...blankScore(""),lyrics:""});
     const out=toChimeraNotes(score,[]);
