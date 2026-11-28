@@ -11,7 +11,7 @@ try {
   await page.goto("http://127.0.0.1:5318/chimera-vocal-synth/",{waitUntil:"domcontentloaded",timeout:45000});
   await page.getByRole("radiogroup",{name:"Mode"}).waitFor({timeout:20000});
   assert.equal(await page.getByRole("radio",{name:"Bestiary"}).count(),0);
-  await page.getByRole("button",{name:"Open compact Sanskrit keyboard"}).click();
+  await page.getByRole("button",{name:"Open Sanskrit keyboard for Sing · lyrics"}).click();
   const board=page.getByTestId("sanskrit-keyboard");await board.waitFor();
   const rect=await board.boundingBox();
   assert.ok(rect && rect.height <= 844/2+3,"Keyboard must not take more than half a viewport: "+JSON.stringify(rect));
