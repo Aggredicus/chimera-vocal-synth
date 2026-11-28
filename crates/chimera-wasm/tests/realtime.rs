@@ -1,7 +1,6 @@
 //! The audio-thread ABI allocates nothing once an engine exists: from idle into the first labelled
 //! speech gestures, telemetry snapshots, the sequencer and pad hits, releases and parameter
-//! changes; and, after a creature switch (which may allocate), the creature's rendering,
-//! telemetry, params and calls. Driven through the same C ABI the worklet uses.
+//! changes. Driven through the same C ABI the worklet uses.
 use chimera::phonetics::ipa::tokenize_ipa;
 use chimera::phonetics::planner::{PlanOptions, plan_utterance};
 use chimera_wasm::*;
