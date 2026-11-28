@@ -3,10 +3,11 @@
  * No Svara Lab GPL implementation was copied. The CHIMERA DSP remains untouched.
  */
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { useStore } from "../store.ts";
 import { caretClamp, CONSONANTS, VOWELS, deleteGrapheme, flickDirection, insertGlyph, keyChoice, moveCaret,
   TARGET_NAMES, type Caret, type Direction, type GlyphGroup, type KeyKind, type VoiceTextTarget } from "../sanskritKeyboardModel.ts";
-import { activateSanskritField, listenBoard, openSanskritBoard, readSanskritCaret, readSanskritField,
+import { keyboardInputMode, listenBoard, openSanskritBoard, readSanskritCaret, readSanskritField,
   writeSanskritField } from "../sanskritKeyboardBridge.ts";
 import "./SanskritKeyboard.css";
 
@@ -49,8 +50,6 @@ export function SanskritKeyboard() {
   const [position,setPosition]=useState<{left:number;top:number}|null>(null);
   const panel=useRef<HTMLElement>(null);
   const moving=useRef<{id:number;x:number;y:number;left:number;top:number}|null>(null);
-  const active=new Map<number,Gesture>(); // recreated per render; use gesturesRef for persistence
-  void active;
   const gestures=useRef(new Map<number,Gesture>());
   const ticket=useRef(0),nextTicket=useRef(0);
   const completions=useRef(new Map<number,Ink>());
@@ -88,6 +87,10 @@ export function SanskritKeyboard() {
   useEffect(()=>{
     try{localStorage.setItem(STORAGE_KEY,JSON.stringify(layout))}catch{ /* layout still works in-memory */ }
   },[layout]);
+  useEffect(()=>{
+    keyboardInputMode(visible,layout.device);
+    return ()=>keyboardInputMode(false,true);
+  },[visible,layout.device]);
   useEffect(()=>{
     if(!visible) return;
     const escape=(e:KeyboardEvent)=>{
@@ -245,7 +248,7 @@ export function SanskritKeyboard() {
   const startOffset=preview.length>140?Math.max(0,p.start-70):0;
   const vStart=Math.min(visual.length,p.start-startOffset),vEnd=Math.min(visual.length,p.end-startOffset);
 
-  return <>
+  return createPortal(<>
     <button type="button" className={"svara-kb-launch"+(visible?" svara-kb-launch-active":"")}
       aria-label={visible?"Hide compact Sanskrit keyboard":"Open compact Sanskrit keyboard"}
       aria-expanded={visible} onClick={()=>visible?close():openSanskritBoard(mode==="speak"?"speak":"sing")}>
@@ -328,5 +331,5 @@ export function SanskritKeyboard() {
       </div>}
       <span className="svara-kb-status" aria-live="polite">{message}</span>
     </aside>}
-  </>;
+  </>,document.body);
 }
