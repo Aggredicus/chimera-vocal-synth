@@ -26,6 +26,12 @@ let current: SpokenPlan | null = null;
 let cutId = -1;
 /** Invalidates text/dictionary loads that complete after Stop or a mode switch. */
 let speechRevision = 0;
+engine.onReset(() => {
+  ++speechRevision;
+  current = null;
+  cutId = -1;
+  for (const l of listeners) l(null);
+});
 const listeners = new Set<(p: SpokenPlan | null) => void>();
 engine.onPlanned((m) => {
   if (current && m.id === current.id) {
