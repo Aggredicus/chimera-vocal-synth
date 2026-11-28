@@ -102,7 +102,7 @@ export class AudioEngine {
           timeout = setTimeout(() => reject(new Error("Audio resume timed out; tap again to retry")), 3000);
         }),
       ]);
-      if (ctx.state !== "running") throw new Error("Audio remains suspended; tap again to retry");
+      if ((ctx.state as AudioContextState) !== "running") throw new Error("Audio remains suspended; tap again to retry");
     } finally {
       if (timeout !== undefined) clearTimeout(timeout);
     }
