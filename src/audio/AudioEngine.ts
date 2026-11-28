@@ -46,6 +46,8 @@ export class AudioEngine {
   lastPlan: PlannedMessage | null = null;
   private speakId = 0;
   error: string | null = null;
+  lastError: string | null = null;
+  restartCount = 0;
 
   /** Read-only, small diagnostic snapshot: no media data and no control commands.
    * Available to QA at window.__chimeraAudioHealth() on a local device. */
@@ -55,14 +57,22 @@ export class AudioEngine {
     });
   }
 
-  audioHealth(): { running: boolean; error: string | null; load: number; rms: number; peak: number } {
+  audioHealth(): { running: boolean; error: string | null; load: number; rms: number; peak: number;
+    context: string; worklet: boolean; sampleRate: number; micFX: boolean; telemetryAgeMs: number | null;
+    lastError: string | null; restarts: number } {
     const a = this.analyserFast;
-    if (!a) return { running: this.running, error: this.error, load: this.load, rms: 0, peak: 0 };
+    const info = {
+      running: this.running, error: this.error, load: this.load, context: this.ctx?.state ?? "not started",
+      worklet: !!this.node, sampleRate: this.sampleRate, micFX: this.micOn,
+      telemetryAgeMs: this.latestAt ? Math.max(0, Math.round(performance.now() - this.latestAt)) : null,
+      lastError: this.lastError, restarts: this.restartCount,
+    };
+    if (!a) return { ...info, rms: 0, peak: 0 };
     const b = new Float32Array(a.fftSize);
     a.getFloatTimeDomainData(b);
     let peak = 0, rms = 0;
     for (const v of b) { if (Number.isFinite(v)) { peak = Math.max(peak, Math.abs(v)); rms += v * v; } }
-    return { running: this.running, error: this.error, load: this.load, rms: Math.sqrt(rms / b.length), peak };
+    return { ...info, rms: Math.sqrt(rms / b.length), peak };
   }
 
   /** The human voice's clock now (s), extrapolated from the latest telemetry; null if none. */
@@ -125,13 +135,17 @@ export class AudioEngine {
     // essential before constructing a new voice. Stop all old outputs, including a recorder tap.
     if (this.ctx) {
       this.signalReset();
+      this.restartCount++;
       const old = this.ctx;
       try { this.node?.disconnect(); this.master?.disconnect(); this.micIn?.disconnect(); this.safety?.disconnect(); }
       catch { /* stale/disconnected nodes */ }
       this.node = null; this.ctx = null; this.master = null; this.safety = null; this.micIn = null;
       this.tap = null; this.analyser = null; this.analyserFast = null; this.analyserScope = null;
       this.latest = null; this.latestCreature = null; this.lastPlan = null; this.load = 0;
-      await old.close().catch(() => {});
+      // Important on Android: do NOT await close() here. Creating/resuming the new
+      // context must still happen inside the user tap that requested recovery;
+      // awaiting close() can lose transient user activation and leave all modes mute.
+      void old.close().catch(() => {});
     }
     this.error = null;
     // 48 kHz whatever the device runs at (the browser resamples): the airway's cost grows with
@@ -211,6 +225,7 @@ export class AudioEngine {
     node.onprocessorerror = () => {
       if (this.node !== node) return;
       this.error = "The audio processor stopped; restart a voice to recover";
+      this.lastError = this.error;
       this.signalReset();
       master.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
     };
@@ -224,6 +239,7 @@ export class AudioEngine {
         this.load = m.load;
         for (const l of this.listeners) l(m);
       } else if (m.type === "ctelemetry") {
+        this.latestAt = performance.now();
         this.latestCreature = m;
         this.latest = null;
         this.load = m.load;
@@ -234,6 +250,7 @@ export class AudioEngine {
         for (const l of this.readyListeners) l();
       } else if (m.type === "error") {
         this.error = m.message;
+        this.lastError = m.message;
         this.signalReset();
         master.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
         console.error("worklet:", m.message);
