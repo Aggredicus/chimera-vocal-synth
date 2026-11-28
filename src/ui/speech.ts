@@ -3,6 +3,7 @@ import type { BodyMix } from "../wasm/types.ts";
 import { EnglishG2P, type Phrase } from "../wasm/engine.ts";
 import { tokenizeIpa } from "../wasm/engine.ts";
 import { planPhrases, type Plan, type Segment } from "../wasm/engine.ts";
+import { lyricsToSyllables } from "../wasm/engine.ts";
 import { engine } from "../audio/AudioEngine.ts";
 import type { Gesture } from "../wasm/types.ts";
 import { ipaPhraseTexts } from "./skipped.ts";
@@ -56,11 +57,53 @@ export function speakPhrases(phrases: { segments: Segment[]; intonation?: "state
   return current;
 }
 
+/** Sanskrit and mixed Devanagari/Latin lyrics use CHIMERA's native language router.
+ * Convert its syllables to sequential speech segments. Speech and singing then use the same
+ * phoneme feature flags and physical airway; no Svara Lab PCM oscillator is used. */
+export function scriptPhrases(text: string): Phrase[] {
+  const syllables = lyricsToSyllables(text);
+  const phrases: Phrase[] = [];
+  let segments: Segment[] = [];
+  let words: string[] = [];
+  let word = "";
+  const finish = () => {
+    if (segments.length) {
+      phrases.push({ segments, intonation: "flat", pause: 0.26, words });
+      segments = [];
+      words = [];
+    }
+  };
+  for (const syl of syllables) {
+    const phones = [...syl.onset, syl.nucleus, ...syl.coda].map((s) => ({ ...s }));
+    if (!phones.length) continue;
+    if (syl.melisma) continue; // a melisma is a note extension, not an extra spoken syllable
+    word += syl.text;
+    if (syl.wordEnd) {
+      phones[phones.length - 1].wordEnd = true;
+      words.push(word);
+      word = "";
+    }
+    segments.push(...phones);
+    if (syl.phraseEnd) {
+      if (word) { words.push(word); word = ""; }
+      finish();
+    }
+  }
+  if (word) words.push(word);
+  finish();
+  return phrases;
+}
+
 export async function speakText(text: string, o: { ipa: boolean; body: BodyMix; rate: number; f0: number }): Promise<SpokenPlan | null> {
   if (!text.trim()) return null;
   let phrases: Phrase[];
   if (o.ipa) phrases = ipaToPhrases(text);
-  else {
+  else if (/[\u0900-\u097F]/u.test(text)) {
+    // Sanskrit script routes through the CHIMERA language frontend; Latin in the same input
+    // also routes through its existing English G2P without changing the English-only path.
+    try { await g2p.load(); } catch { /* fallback spelling rules are still available */ }
+    phrases = scriptPhrases(text);
+  } else {
     try {
       await g2p.load();
     } catch {
