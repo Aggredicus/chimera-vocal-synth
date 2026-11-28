@@ -1629,8 +1629,7 @@ input[type="text"],
 
 .slider label,
 .toggle,
-.pad-name,
-.specimen-name {
+.pad-name {
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }
