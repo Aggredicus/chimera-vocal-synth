@@ -1,0 +1,65 @@
+name: Build and publish CHIMERA-based Svara
+on:
+  push:
+    branches: [main, feat/sanskrit-vocal-foundation]
+    paths:
+      - "crates/**"
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "vite.config.ts"
+      - "bun.lock"
+      - ".github/workflows/svara-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Rust with wasm target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Fetch pinned dependencies
+        run: bun install --frozen-lockfile
+      - name: Build Rust airway engine for AudioWorklet
+        run: bun run wasm
+      - name: TypeScript validation
+        run: bun run typecheck
+      - name: Build path-aware site
+        run: bunx vite build --base /chimera-vocal-synth/
+      - name: Upload versioned site artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chimera-svara-pages
+          path: dist
+          retention-days: 7
+      - name: Stage Pages output
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - name: Publish compiled CHIMERA to Pages
+        id: pages
+        uses: actions/deploy-pages@v4
