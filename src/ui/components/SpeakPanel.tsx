@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { skippedLines } from "../skipped.ts";
 import { useStore } from "../store.ts";
+import { KeyboardLauncher } from "./SanskritKeyboard.tsx";
+import { useSanskritTextField } from "../sanskritKeyboardBridge.ts";
 import { speakText, speakPhrases, scriptPhrases, stopSpeaking, onPlan, currentPlan, spokenWordNow, speakingNow } from "../speech.ts";
 import { mouthWords } from "../mouthWords.ts";
 import { tokenizeIpa } from "../../wasm/engine.ts";
@@ -178,6 +180,7 @@ export function SpeakRight() {
   const f0 = useStore((s) => s.source.f0);
   const start = useStore((s) => s.start);
   const [text, setText] = useState(EXAMPLES[0]);
+  const keyboardField = useSanskritTextField("speak",text,setText);
   const [ipa, setIpa] = useState(false);
   const [rate, setRate] = useState(1);
   const [busy, setBusy] = useState(false);
@@ -242,9 +245,11 @@ export function SpeakRight() {
       </ActionBar>
       <Screen className="s-say" label="What to say">
         <div className="say">
+          <div className="say-row"><KeyboardLauncher target="speak" label="अ Compose Sanskrit" /></div>
           <div className="say-row">
             <textarea
               value={text}
+              {...keyboardField}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void speak();
