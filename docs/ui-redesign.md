@@ -1,5 +1,11 @@
 # UI redesign: the vector display (issue #2)
 
+
+> **Historical design document:** Bestiary and non-human creature audio were removed from the
+> maintained Svara × CHIMERA fork on 2026-11-28. References below to creature models,
+> animal voices, their UI or tests describe the original upstream design, **not** this build.
+> For the current product modes, see [the README](../README.md).
+
 > Note: the design language (vector display) is settled; the look within it can still evolve. See README → Vision & scope.
 
 The approved mockups are in `docs/mockups/` (open `index.html`). This plan says how to build them into the app on top of the Rust engine. The look is settled; this is about how to get there without breaking the instrument.
