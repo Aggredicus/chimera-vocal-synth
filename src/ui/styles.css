@@ -2560,3 +2560,11 @@ input[type="range"]::-moz-range-thumb {
 .audio-diagnostics-body small,.audio-diagnostics-note{color:#a0c9c8;font-size:10px}
 .audio-diagnostics-error{color:#ffc4ae}
 @media(max-width:640px){.audio-diagnostics summary{font-size:9px;padding:4px 5px}.audio-diagnostics-body{top:80px}}
+
+/* Song Studio holds user-editable controls. Its expanded content must grow the grid row,
+   rather than sitting underneath the accordion header or following screens on mobile. */
+.right-sing .s-studio { min-height:max-content; height:auto; align-self:start; }
+.right-sing .s-studio .screen-body { flex:0 0 auto; min-height:0; overflow:visible; }
+.s-studio .song-studio { display:block; height:auto; min-height:0; }
+.s-studio .studio-inside { position:relative; z-index:1; }
+.s-studio .studio-toolbar { position:relative; z-index:1; }
