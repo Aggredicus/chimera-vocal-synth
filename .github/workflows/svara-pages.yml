@@ -1,7 +1,7 @@
 name: Build and publish CHIMERA-based Svara
 on:
   push:
-    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom, refactor/remove-bestiary-completely]
+    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom, refactor/remove-bestiary-completely, fix/android-speak-beatbox-audio-retry]
     paths:
       - "crates/**"
       - "src/**"
@@ -56,6 +56,8 @@ jobs:
         run: bun tests/audio-recovery-browser.ts
       - name: Assert four modes are audible and Bestiary is absent
         run: bun tests/voice-modes-audibility-browser.ts
+      - name: Verify offline Sanskrit speech and Beatbox output
+        run: bun tests/sanskrit-offline-audio-browser.ts
       - name: Upload versioned site artifact
         uses: actions/upload-artifact@v4
         with:
