@@ -43,7 +43,7 @@ try {
   // Simulate the processorerror event emitted when the audio processor becomes unusable.
   const original=await page.evaluate(()=>{
     const w=window as unknown as {__qaNode:AudioWorkletNode;__qaCount:number};
-    w.__qaNode.onprocessorerror?.call(w.__qaNode,new Event("processorerror"));
+    w.__qaNode.onprocessorerror?.call(w.__qaNode,new ErrorEvent("processorerror",{message:"simulated processor fault"}));
     return w.__qaCount;
   });
   await page.getByRole("button",{name:/Restart audio/}).waitFor({timeout:5000});
