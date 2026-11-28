@@ -1,10 +1,10 @@
 /* Independent compact Sanskrit thumb board: visual specification references the user's
  * Svara Play v1.8 screenshot. No original GPL stylesheet or DOM code copied. */
-.svara-kb-launch,.svara-kb-shell,.svara-kb-choice{--sk-ink:#eafff8;--sk-muted:#94c6bf;--sk-aqua:#75ebd2;--sk-bg:#0c2634;--sk-edge:#4b8287;color:var(--sk-ink);font-family:system-ui,"Noto Sans Devanagari",sans-serif}
-.svara-kb-launch,.svara-kb-launch-inline{background:#183a46;color:#cff9ed;border:1px solid #65998e;border-radius:9px;font-weight:700;font-size:12px;padding:7px 10px;min-height:33px;cursor:pointer}
-.svara-kb-launch{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));right:14px;z-index:1190;box-shadow:0 5px 22px #0009}
-.svara-kb-launch-active{background:#32776d;border-color:#b4ffe8}
-.svara-kb-launch:focus-visible,.svara-kb-shell button:focus-visible,.svara-kb-shell select:focus-visible{outline:2px solid #f6dda1;outline-offset:1px}
+ .svara-kb-shell,.svara-kb-choice{--sk-ink:#eafff8;--sk-muted:#94c6bf;--sk-aqua:#75ebd2;--sk-bg:#0c2634;--sk-edge:#4b8287;color:var(--sk-ink);font-family:system-ui,"Noto Sans Devanagari",sans-serif}
+.svara-kb-launch-inline{background:#183a46;color:#cff9ed;border:1px solid #65998e;border-radius:9px;font-weight:700;font-size:12px;padding:7px 10px;min-height:33px;cursor:pointer}
+
+
+.svara-kb-shell button:focus-visible,.svara-kb-shell select:focus-visible{outline:2px solid #f6dda1;outline-offset:1px}
 .svara-kb-shell{position:fixed;z-index:1200;right:8px;bottom:calc(58px + env(safe-area-inset-bottom,0px));width:min(680px,calc(100vw - 16px));max-height:50dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:5px;gap:4px;
  background:linear-gradient(145deg,#133140,#0b1c2b);border:1px solid #72aa9f;border-radius:14px;box-shadow:0 10px 42px #000d;touch-action:pan-y;box-sizing:border-box}
 .svara-kb-shell.svara-kb-inline{position:fixed;right:8px;bottom:calc(58px + env(safe-area-inset-bottom,0px));max-width:520px;border-color:#416f86;box-shadow:0 6px 22px #000a}
@@ -53,7 +53,7 @@
  .svara-kb-toolbar button{font-size:9px;min-height:25px;padding:2px 4px}
  .svara-kb-five span{font-size:clamp(7px,2.2vw,10px)}
  .svara-kb-middle{font-size:clamp(16px,4.9vw,21px)}
- .svara-kb-launch{bottom:calc(10px + env(safe-area-inset-bottom,0px));right:9px}
+ 
 }
 @media(max-height:600px){
  .svara-kb-shell{padding:3px;gap:2px}
