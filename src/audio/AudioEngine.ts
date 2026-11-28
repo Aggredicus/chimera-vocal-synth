@@ -46,6 +46,24 @@ export class AudioEngine {
   private speakId = 0;
   error: string | null = null;
 
+  /** Read-only, small diagnostic snapshot: no media data and no control commands.
+   * Available to QA at window.__chimeraAudioHealth() on a local device. */
+  constructor() {
+    if (typeof window !== "undefined") Object.defineProperty(window, "__chimeraAudioHealth", {
+      configurable: true, value: () => this.audioHealth(),
+    });
+  }
+
+  audioHealth(): { running: boolean; error: string | null; load: number; rms: number; peak: number } {
+    const a = this.analyserFast;
+    if (!a) return { running: this.running, error: this.error, load: this.load, rms: 0, peak: 0 };
+    const b = new Float32Array(a.fftSize);
+    a.getFloatTimeDomainData(b);
+    let peak = 0, rms = 0;
+    for (const v of b) { if (Number.isFinite(v)) { peak = Math.max(peak, Math.abs(v)); rms += v * v; } }
+    return { running: this.running, error: this.error, load: this.load, rms: Math.sqrt(rms / b.length), peak };
+  }
+
   /** The human voice's clock now (s), extrapolated from the latest telemetry; null if none. */
   voiceClock(): number | null {
     if (!this.latest) return null;
