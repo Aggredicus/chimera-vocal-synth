@@ -59,6 +59,11 @@ function Lyrics() {
         placeholder="Type the words to sing"
         title="Sing sings these words to the tune, a line to each of its phrases. Each key sings the next syllable; hold a key while you press the next one to sing legato. A lone “-” between words holds a vowel over several notes; hyphens split a word your way (“ti-ger”)."
       />
+      <div className="sanskrit-vowels" role="group" aria-label="Chant examples using CHIMERA's physical voice">
+        <Chip toggle={false} onClick={() => setLyrics("ॐ नमः शिवाय।")} title="Load a Shiva mantra">Śiva mantra</Chip>
+        <Chip toggle={false} onClick={() => setLyrics("सर्वे भवन्तु सुखिनः।")} title="Load a Sanskrit peace mantra">Peace mantra</Chip>
+        <span className="dim">Sanskrit phonemes use the same physical airway as English singing. Accent and rāga performance are not calibrated yet.</span>
+      </div>
       <div className="syllables" role="group" aria-label="Syllables. Each note sings the marked one; choose another to start there.">
         {syllables.map((s, i) => (
           <span key={i} className={`syl-wrap${s.wordEnd ? " word-end" : ""}`}>
