@@ -90,6 +90,24 @@ export class AudioEngine {
   /** Idempotent startup: callers may race while loading the first worklet.
    * A fatal worklet error requires an entirely fresh graph; a resumed empty context
    * would otherwise claim "running" yet be silent forever. */
+  /** Never strand the button in "Starting..." if Safari/Android leaves resume pending
+   * after a tab background/foreground transition. Each later tap is allowed to retry. */
+  private async resumeContext(ctx: AudioContext): Promise<void> {
+    if (ctx.state === "running") return;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        ctx.resume(),
+        new Promise<void>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("Audio resume timed out; tap again to retry")), 3000);
+        }),
+      ]);
+      if (ctx.state !== "running") throw new Error("Audio remains suspended; tap again to retry");
+    } finally {
+      if (timeout !== undefined) clearTimeout(timeout);
+    }
+  }
+
   async start(): Promise<void> {
     if (this.initializing) return this.initializing;
     const job = this.startOrRecover();
@@ -100,8 +118,7 @@ export class AudioEngine {
 
   private async startOrRecover(): Promise<void> {
     if (this.ctx && this.node && !this.error && this.ctx.state !== "closed") {
-      if (this.ctx.state !== "running") await this.ctx.resume();
-      if (this.ctx.state !== "running") throw new Error("Audio is suspended; tap Play again to resume");
+      if (this.ctx.state !== "running") await this.resumeContext(this.ctx);
       return;
     }
     // A worklet that traps no longer processes messages; discarding the entire graph is
@@ -222,10 +239,10 @@ export class AudioEngine {
         console.error("worklet:", m.message);
       }
     };
-    await resumed;
-    // a second chance where the first resume was refused (the result is what callers see)
-    await ctx.resume();
-    if (ctx.state !== "running") throw new Error("Audio did not start; browser suspended playback");
+    // The first resume ran immediately in the touch handler. Its promise may never
+    // settle on a suspended mobile audio session; the bounded retry above is definitive.
+    void resumed;
+    await this.resumeContext(ctx);
   }
 
   onTelemetry(l: Listener): () => void {
