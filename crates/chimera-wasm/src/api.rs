@@ -6,7 +6,6 @@
 use chimera::airway::frequency::{find_peaks, transfer_function};
 use chimera::anatomy::human::{BodyMix, HumanArtic, HumanFrame};
 use chimera::control::beat_player::BeatPlayer;
-use chimera::creatures::voice::CreatureVoice;
 use chimera::math;
 use chimera::phonetics::beatbox::{self, BeatStep};
 use chimera::phonetics::planner::{self, PhraseInput, PlanOptions};
@@ -127,17 +126,6 @@ fn dispatch(st: &mut State, req: &Value) -> Res {
         "g2pPhrases" => to_json(&st.g2p.to_phrases(&arg::<String>(req, "text")?)),
         "g2pWord" => to_json(&st.g2p.word(&arg::<String>(req, "word")?, arg::<Option<bool>>(req, "reduce")?.unwrap_or(true))),
         "lyricsToSyllables" => to_json(&syllables::lyrics_to_syllables(&arg::<String>(req, "text")?, &st.g2p)),
-        // ---------------------------------------------------------------- creatures
-        "creaturePreview" => {
-            let id: String = arg(req, "id")?;
-            let def = chimera::creatures::creature_by_id(&id).ok_or_else(|| format!("no creature {id}"))?;
-            let params: std::collections::BTreeMap<String, f64> = arg::<Option<_>>(req, "params")?.unwrap_or_default();
-            let initial: Vec<(usize, f64)> = params.iter().filter_map(|(k, v)| def.param_index(k).map(|i| (i, *v))).collect();
-            let mut c = CreatureVoice::new(def, 48000.0, &initial);
-            let mut t = c.new_telemetry();
-            c.telemetry(&mut t);
-            to_json(&t)
-        }
         // ---------------------------------------------------------------- planning (speech, song)
         "planUtterance" => to_json(&planner::plan_utterance(&arg::<Vec<Segment>>(req, "segments")?, &arg::<PlanOptions>(req, "options")?)),
         // how many planned segments each segment becomes (a diphthong plans as its two vowels),
@@ -181,7 +169,6 @@ fn catalog() -> Res {
         "consonantSymbols": chimera::phonetics::inventory::consonant_symbols(),
         "demoSongs": songs::DEMO_SONGS,
         "vowels": vowel_data::VOWELS,
-        "creatures": &chimera::creatures::CREATURES[..],
     }))
 }
 
