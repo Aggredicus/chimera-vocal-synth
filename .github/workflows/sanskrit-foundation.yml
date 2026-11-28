@@ -1,0 +1,33 @@
+name: CHIMERA Sanskrit foundation quality gates
+on:
+  push:
+    branches:
+      - feat/sanskrit-vocal-foundation
+  pull_request:
+    paths:
+      - 'crates/**'
+      - 'src/**'
+      - 'tests/**'
+      - '.github/workflows/sanskrit-foundation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust-phonology:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check new Rust frontend syntax
+        run: rustfmt --edition 2024 crates/chimera/src/phonetics/sanskrit.rs
+      - name: Test CHIMERA phonology and engine
+        run: cargo test -p chimera
+  browser-types:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install pinned dependencies
+        run: bun install --frozen-lockfile
+      - name: Check TypeScript
+        run: bun run typecheck

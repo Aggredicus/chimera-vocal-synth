@@ -2705,3 +2705,16 @@ input[type="range"]::-moz-range-thumb {
     padding: 7px 8px 0;
   }
 }
+
+/* Sanskrit is a front end for CHIMERA's physical airway, never a separate sound generator. */
+.sanskrit-phonetics { display:flex;flex-direction:column;gap:8px;padding:8px;min-width:0;overflow:auto;max-height:100%; }
+.sanskrit-vargas { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;min-width:0; }
+.sanskrit-phone { min-width:0;min-height:39px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:4px 2px;border:1px solid var(--line, #425d66);border-radius:5px;color:var(--text);background:rgba(45,97,91,.24);font:inherit;cursor:pointer; }
+.sanskrit-phone:focus-visible { outline:2px solid var(--green, #7fe9c9);outline-offset:2px; }
+.sanskrit-phone:hover { background:rgba(55,138,120,.44); }
+.sanskrit-phone b {font-size:clamp(17px,2vw,23px);line-height:1.2;font-weight:600;}
+.sanskrit-phone small {font-size:9px;line-height:1.2;opacity:.8;}
+.sanskrit-vowels {display:flex;gap:4px;flex-wrap:wrap;align-items:center;}
+.sanskrit-vowels .chip {min-width:30px;padding:4px 6px;font-size:clamp(12px,1.6vw,17px);}
+.sanskrit-phonetics p {font-size:10px;line-height:1.45;margin:0;}
+@media(max-width:640px){.sanskrit-phonetics{gap:5px;padding:4px}.sanskrit-vargas{gap:2px}.sanskrit-phone{min-height:32px;padding:2px 1px}.sanskrit-vowels .chip{padding:3px 5px}}

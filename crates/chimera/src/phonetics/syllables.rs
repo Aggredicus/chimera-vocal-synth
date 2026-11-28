@@ -13,6 +13,7 @@ use crate::anatomy::human::BodyMix;
 use super::english::js_is_space;
 use super::korean::Korean;
 use super::russian::Russian;
+use super::sanskrit::Sanskrit;
 use super::planner::is_vowel;
 use super::{Segment, Syllable};
 use serde::{Deserialize, Serialize};
@@ -163,7 +164,7 @@ impl<F: Fn(&str, bool) -> Vec<Segment>> WordSource for F {
 }
 
 fn is_lyric_punct(c: char) -> bool {
-    matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | '\n')
+    matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | '\n' | '।' | '॥')
 }
 
 /// A language front end: claims the words written in its script and turns each into sung syllables
@@ -285,5 +286,5 @@ pub fn read_lyrics(text: &str, front_ends: &[&dyn FrontEnd]) -> Vec<Syllable> {
 /// Lyrics text → syllables through the built-in front ends that need no data beyond the English
 /// dictionary: English (`g2p`), Korean and Russian.
 pub fn lyrics_to_syllables(text: &str, g2p: &impl WordSource) -> Vec<Syllable> {
-    read_lyrics(text, &[&English(g2p), &Korean, &Russian])
+    read_lyrics(text, &[&English(g2p), &Korean, &Russian, &Sanskrit])
 }
