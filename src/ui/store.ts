@@ -3,14 +3,12 @@ import { engine } from "../audio/AudioEngine.ts";
 import { DEFAULT_SOURCE, type VoiceSource } from "../wasm/engine.ts";
 import { NEUTRAL, restTip, type HumanArtic } from "../wasm/engine.ts";
 import { defaultF0, PRESETS, sameBody, type BodyMix } from "./body.ts";
-import { creatureById } from "../wasm/engine.ts";
-import type { ParamDef } from "../wasm/types.ts";
 import { BEAT_PRESETS, BASS_NOTE, beatReady, parseBeat, type BeatStep } from "../wasm/engine.ts";
 import { singNoteOn, singNoteOff, stopSinging } from "./singing.ts";
 import { stopSpeaking } from "./speech.ts";
 import { connectMidi, disconnectMidi, type MidiStatus } from "./midi.ts";
 
-export type Mode = "play" | "speak" | "sing" | "bestiary" | "beatbox";
+export type Mode = "play" | "speak" | "sing" | "beatbox";
 
 export interface BeatState {
   steps: (BeatStep | null)[];
@@ -46,15 +44,6 @@ interface State {
   view: ViewOptions;
   mode: Mode;
   setMode: (m: Mode) => void;
-  /** active non-human creature in the bestiary */
-  creature: string;
-  cparams: Record<string, Record<string, number>>;
-  setCreature: (id: string) => void;
-  setCParam: (key: string, v: number) => void;
-  playCall: (id: string, pitch?: number) => void;
-  /** what the keys do in the bestiary: hold the voice at a pitch (null) or trigger this call */
-  keyCall: string | null;
-  setKeyCall: (id: string | null) => void;
   beat: BeatState;
   /** close-mic sound (proximity bass + compression) in beatbox mode */
   mic: boolean;
@@ -89,22 +78,8 @@ interface State {
 
 const midiToHz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
-/**
- * Map a key to a creature's pitch range: shift the whole keyboard by whole octaves so middle C
- * lands near the middle of the range (adjacent octaves stay distinct), then fold stragglers in.
- */
-export function creatureKeyHz(midi: number, p: Pick<ParamDef, "min" | "max">): number {
-  const shift = Math.round(Math.log2(Math.sqrt(p.min * p.max) / midiToHz(60)));
-  let f = midiToHz(midi) * Math.pow(2, shift);
-  while (f > p.max) f /= 2;
-  while (f < p.min) f *= 2;
-  return Math.min(p.max, f);
-}
-
-function updateGate(s: { hold: boolean; heldNotes: number[]; mode: Mode; keyCall: string | null }) {
-  // keys that trigger calls leave the breath to the call; sung notes breathe by themselves
-  const keysBreathe = !(s.mode === "bestiary" && s.keyCall) && s.mode !== "sing";
-  engine.gate(s.hold || (keysBreathe && s.heldNotes.length > 0) ? 1 : 0);
+function updateGate(s: { hold: boolean; heldNotes: number[]; mode: Mode }) {
+  engine.gate(s.hold || (s.mode !== "sing" && s.heldNotes.length > 0) ? 1 : 0);
 }
 
 let startPromise: Promise<void> | null = null;
@@ -158,21 +133,13 @@ export const useStore = create<State>((set, get) => ({
       whisperInPlay = false;
       get().setSource({ voiced: false });
     }
-    // speech belongs to Speak: under a creature the human clock stops and it would resume later
-    if (prev === "speak" || m === "bestiary") stopSpeaking();
-    if (prev === "bestiary") engine.stopCall();
-    if ((prev === "bestiary") !== (m === "bestiary")) {
-      // a sustain belongs to the voice it was started on
-      set({ hold: false });
-      const s = get();
-      engine.setCreature(m === "bestiary" ? s.creature : "human", s.cparams[s.creature]);
-    }
     if (prev === "beatbox") {
       get().setBeatPlaying(false);
       engine.setMic(false);
       if (poseBeforeBeat) get().setArtic(poseBeforeBeat.artic, poseBeforeBeat.tipFree);
       poseBeforeBeat = null;
     }
+    if (prev === "speak") stopSpeaking();
     if (prev === "sing") stopSinging();
     // speech and song breathe by themselves: a held breath would drone under them
     if (m === "speak" || m === "sing") set({ hold: false });
@@ -183,13 +150,6 @@ export const useStore = create<State>((set, get) => ({
       get().setArtic(beatReady(get().body));
       engine.setMic(get().mic);
     }
-    updateGate(get());
-  },
-  creature: "songbird",
-  cparams: {},
-  keyCall: null,
-  setKeyCall: (id) => {
-    set({ keyCall: id, heldNotes: [] });
     updateGate(get());
   },
   beat: { steps: parseBeat(FIRST_BEAT.text), bpm: FIRST_BEAT.bpm, swing: FIRST_BEAT.swing, playing: false, preset: FIRST_BEAT.name },
@@ -241,24 +201,6 @@ export const useStore = create<State>((set, get) => ({
     set({ mic: on });
     if (get().mode === "beatbox") engine.setMic(on);
   },
-  setCreature: (id) => {
-    if (id === get().creature) return;
-    set({ creature: id, keyCall: null, heldNotes: [] });
-    if (get().mode === "bestiary") engine.setCreature(id, get().cparams[id]);
-    updateGate(get());
-  },
-  setCParam: (key, v) => {
-    const id = get().creature;
-    set((s) => ({ cparams: { ...s.cparams, [id]: { ...(s.cparams[id] ?? {}), [key]: v } } }));
-    engine.setCreatureParams({ [key]: v });
-  },
-  playCall: (id, pitch) => {
-    void get()
-      .start()
-      .then(() => {
-        if (get().started) engine.playCall(id, pitch);
-      });
-  },
   start: () => {
     if (get().started && engine.running) return Promise.resolve();
     if (startPromise) return startPromise;
@@ -272,7 +214,6 @@ export const useStore = create<State>((set, get) => ({
         if (!sameBody(s.body, PRESETS.male)) engine.setBody(s.body);
         engine.setSource(s.source);
         engine.setArtic(s.artic, s.tipFree);
-        if (s.mode === "bestiary") engine.setCreature(s.creature, s.cparams[s.creature]);
         if (s.mode === "beatbox") {
           engine.setMic(s.mic);
           engine.setBeat({ steps: s.beat.steps, bpm: s.beat.bpm, swing: s.beat.swing, playing: s.beat.playing });
@@ -329,9 +270,8 @@ export const useStore = create<State>((set, get) => ({
     const s = get();
     const press = ++pressSerial;
     pressOf.set(midi, press);
-    // a sung note or a call is a one-off message, lost if sent before the audio exists (held
-    // pitches and breath are resent at startup): send it once audio is up, if still pressed
-    if (!s.started && (s.mode === "sing" || (s.mode === "bestiary" && s.keyCall))) {
+    // Sing sends one-shot note events after asynchronous audio initialization.
+    if (!s.started && s.mode === "sing") {
       const sess = session;
       void s.start().then(() => {
         const t = get();
@@ -340,12 +280,7 @@ export const useStore = create<State>((set, get) => ({
       return;
     }
     if (s.mode === "sing") singNoteOn(midi, velocity, s.body);
-    else if (s.mode === "bestiary") {
-      const pp = creatureById(s.creature)?.params.find((p) => p.role === "pitch");
-      const f = pp ? creatureKeyHz(midi, pp) : undefined;
-      if (s.keyCall) s.playCall(s.keyCall, f);
-      else if (pp && f) s.setCParam(pp.key, f);
-    } else if (s.mode === "beatbox") {
+    else if (s.mode === "beatbox") {
       // keys hum a bass note under the beat (lips shut, nose open); new hum steps take it too
       set({ bassNote: midi });
       if (held.length === 1) s.setArtic({ lipAp: -0.25, velum: 0.9 });
@@ -366,11 +301,7 @@ export const useStore = create<State>((set, get) => ({
     if (held.length) {
       // fall back to the most recent note still held (legato)
       const last = held[held.length - 1];
-      if (s.mode !== "bestiary") s.setSource({ f0: midiToHz(last) });
-      else if (!s.keyCall) {
-        const pp = creatureById(s.creature)?.params.find((p) => p.role === "pitch");
-        if (pp) s.setCParam(pp.key, creatureKeyHz(last, pp));
-      }
+      s.setSource({ f0: midiToHz(last) });
     }
     updateGate(get());
   },
