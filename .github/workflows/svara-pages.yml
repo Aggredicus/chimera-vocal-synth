@@ -1,7 +1,7 @@
 name: Build and publish CHIMERA-based Svara
 on:
   push:
-    branches: [main, feat/sanskrit-vocal-foundation]
+    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio]
     paths:
       - "crates/**"
       - "src/**"
@@ -38,6 +38,8 @@ jobs:
         run: bun run typecheck
       - name: Build path-aware site
         run: bunx vite build --base /chimera-vocal-synth/
+      - name: Run note extraction and song score unit tests
+        run: bun test tests/song-studio.test.ts
       - name: Browser smoke test for Sanskrit speech and singing
         run: |
           bunx vite preview --base /chimera-vocal-synth/ --host 127.0.0.1 --port 5318 > /tmp/chimera-preview.log 2>&1 &
@@ -46,6 +48,8 @@ jobs:
             sleep 2
           done
           bun tests/sanskrit-browser-smoke.ts
+      - name: Browser smoke test for song upload and physical performance
+        run: bun tests/song-studio-browser.ts
       - name: Upload versioned site artifact
         uses: actions/upload-artifact@v4
         with:
