@@ -2062,8 +2062,8 @@ input[type="range"]::-moz-range-thumb {
    their room */
 .right-sing {
   grid-template-columns: minmax(0, 342fr) minmax(0, 342fr);
-  grid-template-rows: auto auto minmax(min-content, 240fr) auto minmax(min-content, 172fr);
-  grid-template-areas: "act act" "lyrics lyrics" "roll roll" "spec voice" "keys keys";
+  grid-template-rows: auto auto auto minmax(min-content, 240fr) auto minmax(min-content, 172fr);
+  grid-template-areas: "act act" "studio studio" "lyrics lyrics" "roll roll" "spec voice" "keys keys";
 }
 
 .s-roll { grid-area: roll; }
@@ -2169,7 +2169,7 @@ input[type="range"]::-moz-range-thumb {
 @media (max-width: 1100px) {
   .right-sing {
     grid-template-rows: none;
-    grid-template-areas: "act act" "lyrics lyrics" "roll roll" "spec voice" "keys keys";
+    grid-template-areas: "act act" "studio studio" "lyrics lyrics" "roll roll" "spec voice" "keys keys";
   }
   .right-sing .screen-body {
     min-height: 190px;
@@ -2185,7 +2185,7 @@ input[type="range"]::-moz-range-thumb {
 @media (max-width: 640px) {
   .right-sing {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "act" "lyrics" "roll" "spec" "voice" "keys";
+    grid-template-areas: "act" "studio" "lyrics" "roll" "spec" "voice" "keys";
   }
   /* 16 px: iOS zooms the page into any smaller field it focuses */
   .lyrics textarea {
@@ -2718,3 +2718,66 @@ input[type="range"]::-moz-range-thumb {
 .sanskrit-vowels .chip {min-width:30px;padding:4px 6px;font-size:clamp(12px,1.6vw,17px);}
 .sanskrit-phonetics p {font-size:10px;line-height:1.45;margin:0;}
 @media(max-width:640px){.sanskrit-phonetics{gap:5px;padding:4px}.sanskrit-vargas{gap:2px}.sanskrit-phone{min-height:32px;padding:2px 1px}.sanskrit-vowels .chip{padding:3px 5px}}
+
+/* ---------- Svara Studio: local audio -> editable note/phoneme -> CHIMERA performance ---------- */
+.s-studio { grid-area: studio; min-width: 0; }
+.s-studio .screen-body,
+.right-sing .s-studio .screen-body { min-height: 0; }
+.song-studio { width: 100%; min-width: 0; }
+.studio-open {
+  display: flex; justify-content: space-between; align-items: center; width: 100%;
+  padding: 9px 12px; gap: 12px; border: 0; color: var(--text);
+  background: rgba(34, 105, 94, .13); font: inherit; cursor: pointer; text-align: left;
+}
+.studio-open span { font-weight: 650; color: var(--green, #75f5c7); font-size: 12px; }
+.studio-open small { font-size: 10px; color: var(--text-dim); }
+.studio-open:hover, .studio-open:focus-visible { background: rgba(34, 105, 94, .28); }
+.studio-inside { padding: 10px 12px 14px; display: grid; gap: 10px; min-width: 0; }
+.studio-toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; min-width: 0; }
+.studio-file {
+  position: relative; overflow: hidden; display: inline-flex; align-items: center; padding: 6px 9px;
+  border: 1px solid var(--frame, #71878b); color: var(--text); background: rgba(30,120,100,.19);
+  font-size: 11px; letter-spacing: .03em; cursor: pointer; border-radius: 3px;
+}
+.studio-file:focus-within { outline: 2px solid var(--green, #71e7c9); }
+.studio-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.studio-file:hover { background: rgba(30,120,100,.33); }
+.studio-reference { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color: var(--text); font-size:11px; }
+.studio-reference span { max-width: 100%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.studio-reference audio { max-width: 100%; flex: 1 1 220px; height: 38px; }
+.studio-status { font-size: 12px; color: var(--green, #71e7c9); overflow-wrap: anywhere; }
+.studio-hint { margin: 0; color: var(--text-dim); font-size: 10px; line-height: 1.45; }
+.studio-row { display:grid; grid-template-columns: minmax(0,1fr) minmax(96px,130px); gap:10px; align-items:start; }
+.studio-row label { display:grid; gap:5px; min-width:0; font-size:11px; color:var(--text-dim); }
+.studio-row textarea, .studio-row input,
+.studio-table input, .studio-table select {
+  background: rgba(13,24,27,.75); color: var(--text); border: 1px solid var(--frame,#6a858a);
+  border-radius: 3px; padding: 6px 7px; font: inherit; min-width: 0; width: 100%; 
+}
+.studio-row textarea { resize:vertical; min-height: 68px; line-height:1.4; font-family:inherit; }
+.studio-row input { font-size:14px; }
+.studio-facts { font-size:11px; color: var(--text-dim); overflow-wrap:anywhere; }
+.studio-roll { height: 130px; min-height: 130px; overflow:hidden; border:1px solid var(--frame,#54727d); border-radius:4px;
+  color:var(--text); background:linear-gradient(180deg, rgba(38,92,81,.12),rgba(5,14,21,.2)); }
+.studio-roll svg { display: block; width:100%;height:100%; }
+.studio-table-head { display:flex; align-items:center;flex-wrap:wrap;gap:8px;font-size:11px; }
+.studio-table-head span { opacity:.75; margin-right:auto; }
+.studio-table-wrap { max-height:350px;overflow:auto; min-width:0; }
+.studio-table { border-collapse:collapse; width:100%; font-size:10px; font-variant-numeric:tabular-nums; }
+.studio-table th { padding:5px; text-align:left; color:var(--text-dim);font-size:9px;letter-spacing:.02em; }
+.studio-table td { padding:3px; border-top:1px solid rgba(138,165,168,.18); }
+.studio-table td:nth-child(1),.studio-table td:nth-child(6) { white-space:nowrap; }
+.studio-table input { width:70px; padding:5px 3px; font-size:11px; }
+.studio-table select { min-width:85px; max-width:165px; padding:5px 2px; font-size:11px; }
+.studio-table td button { color:var(--text); cursor:pointer; padding:3px 8px; background:transparent; border:1px solid var(--frame,#6a858a); }
+@media(max-width:640px) {
+  .studio-open { flex-direction: column; align-items:flex-start; gap:4px; }
+  .studio-inside { padding:9px 6px; }
+  .studio-row { grid-template-columns: minmax(0,1fr); }
+  .studio-row textarea { font-size:16px; }
+  .studio-table th { font-size:8px;padding:3px; }
+  .studio-table td { padding:2px; }
+  .studio-table input { width:53px;font-size:12px; }
+  .studio-table select { min-width:58px;max-width:110px;font-size:12px; }
+  .studio-table-wrap { max-height:400px; }
+}
