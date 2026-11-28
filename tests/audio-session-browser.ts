@@ -66,7 +66,7 @@ try {
     const bodies=page.getByRole("radiogroup",{name:"Body"});
     await page.getByRole("radio",{name:"Speak"}).click();
     for (const voice of ["Female","Child","Male"]) {
-      await bodies.getByRole("radio",{name:voice}).click();
+      await bodies.getByRole("radio",{name:voice,exact:true}).click();
       await page.locator(".sanskrit-phone").nth(2).click();
       await page.waitForTimeout(240);
       await sample();
