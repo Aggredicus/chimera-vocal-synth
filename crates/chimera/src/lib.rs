@@ -45,7 +45,6 @@ pub mod util {
     pub mod optimize;
 }
 
-pub mod creatures;
 pub mod engine;
 pub mod phonetics;
 
@@ -56,5 +55,4 @@ pub fn init() {
     phonetics::inventory::init();
     phonetics::beatbox::init();
     phonetics::ipa::init();
-    creatures::init();
 }
