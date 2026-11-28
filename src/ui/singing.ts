@@ -17,6 +17,7 @@ import type { Gesture } from "../wasm/types.ts";
 import { nearestBody, type BodyMix } from "./body.ts";
 import { TUNES } from "../song/tunes.ts";
 import { fitSong, la } from "../song/fit.ts";
+import { toChimeraNotes, type PerformanceScore } from "../song/performance.ts";
 
 /** A note on the piano roll, on the voice clock (s); t1 is null while it is held. */
 export interface RollNote {
@@ -344,6 +345,42 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   const shown = parent.map((p) => written(notes[p].syl));
   demoRun = { id: planId, times, midi: notes.map((n) => n.midi), text: notes.map((n) => n.syl.text), shown, parent, from: own.length ? from : from.map(() => -1), end: plan.end, offset: null, hooks };
   useSing.setState({ syllables: own, cursor: Math.min(st.cursor, Math.max(0, own.length - 1)), playing: tune.id, at: -1 });
+  return true;
+}
+
+/** Sing an editable imported score *through the same Rust physical airway* as curated tunes.
+ * No audio from the uploaded song is played as CHIMERA; it only provides estimated note timing.
+ * Uses the existing live head, voice clock, performance overlays and Record-video hooks.
+ */
+export async function playPerformance(score: PerformanceScore, body: BodyMix,
+  ready?: () => Promise<void>, hooks: TuneHooks = {}): Promise<boolean> {
+  stopSinging();
+  const token = demoToken;
+  await ready?.();
+  if (token !== demoToken) return false;
+  // Native Devanagari Sanskrit works without a network dictionary. Latin G2P can load lazily.
+  if (!/[\u0900-\u097f]/u.test(score.lyrics)) {
+    try { await g2p.load(); } catch { /* CHIMERA spelling rules remain available */ }
+  }
+  if (token !== demoToken) return false;
+  const st = useSing.getState();
+  const syls = lyricsToSyllables(score.lyrics);
+  const { notes, from, t0 } = toChimeraNotes(score, syls);
+  if (!notes.length) return false;
+  const plan = planSong(notes, { body, bpm: score.bpm, t0, vibrato: st.vibrato });
+  hooks.onStart?.();
+  const beat = 60 / score.bpm;
+  let t = t0;
+  const times = notes.map((n): [number,number] => {
+    const a = t; t += n.beats * beat; return [a, t];
+  });
+  const planId = engine.schedule({ gestures: plan.gestures, segments: plan.segments, end: plan.end });
+  const parent: number[] = [];
+  notes.forEach((n, i) => parent.push(n.syl.melisma && i > 0 ? parent[i - 1] : i));
+  const shown = parent.map((p) => written(notes[p].syl));
+  demoRun = { id: planId, times, midi: notes.map(n => n.midi), text: notes.map(n => n.syl.text),
+    shown, parent, from, end: plan.end, offset: null, hooks };
+  useSing.setState({ lyrics: score.lyrics, syllables: syls, cursor: 0, playing: "imported-score", at: -1 });
   return true;
 }
 
