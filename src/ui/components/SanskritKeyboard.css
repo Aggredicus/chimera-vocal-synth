@@ -1,0 +1,65 @@
+/* Independent compact Sanskrit thumb board: visual specification references the user's
+ * Svara Play v1.8 screenshot. No original GPL stylesheet or DOM code copied. */
+.svara-kb-launch,.svara-kb-shell,.svara-kb-choice{--sk-ink:#eafff8;--sk-muted:#94c6bf;--sk-aqua:#75ebd2;--sk-bg:#0c2634;--sk-edge:#4b8287;color:var(--sk-ink);font-family:system-ui,"Noto Sans Devanagari",sans-serif}
+.svara-kb-launch,.svara-kb-launch-inline{background:#183a46;color:#cff9ed;border:1px solid #65998e;border-radius:9px;font-weight:700;font-size:12px;padding:7px 10px;min-height:33px;cursor:pointer}
+.svara-kb-launch{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));right:14px;z-index:1190;box-shadow:0 5px 22px #0009}
+.svara-kb-launch-active{background:#32776d;border-color:#b4ffe8}
+.svara-kb-launch:focus-visible,.svara-kb-shell button:focus-visible,.svara-kb-shell select:focus-visible{outline:2px solid #f6dda1;outline-offset:1px}
+.svara-kb-shell{position:fixed;z-index:1200;right:8px;bottom:calc(58px + env(safe-area-inset-bottom,0px));width:min(680px,calc(100vw - 16px));max-height:50dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:5px;gap:4px;
+ background:linear-gradient(145deg,#133140,#0b1c2b);border:1px solid #72aa9f;border-radius:14px;box-shadow:0 10px 42px #000d;touch-action:pan-y;box-sizing:border-box}
+.svara-kb-shell.svara-kb-inline{position:fixed;right:8px;bottom:calc(58px + env(safe-area-inset-bottom,0px));max-width:520px;border-color:#416f86;box-shadow:0 6px 22px #000a}
+.svara-kb-toolbar{display:grid;grid-template-columns:minmax(0,1fr) repeat(5,max-content);align-items:center;gap:3px;min-width:0}
+.svara-kb-toolbar button,.svara-kb-options button,.svara-kb-paste button{background:#1c3e4d;border:1px solid #537d87;color:var(--sk-ink);border-radius:6px;font-size:10px;font-weight:700;min-height:26px;padding:2px 6px;white-space:nowrap;cursor:pointer}
+.svara-kb-toolbar button[aria-pressed="true"]{background:#2c6d66;border-color:#9cfce0}
+.svara-kb-title{font-weight:800;font-size:10px;letter-spacing:.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:grab;touch-action:none;user-select:none}
+.svara-kb-locked{cursor:default}
+.svara-kb-target{display:flex;align-items:center;gap:5px;font-size:10px;min-width:0;color:var(--sk-muted)}
+.svara-kb-target span{white-space:nowrap}
+.svara-kb-target select{min-width:0;flex:1;width:100%;font-size:11px;color:var(--sk-ink);background:#102c3d;border:1px solid #4c7284;border-radius:6px;min-height:26px;padding:2px 5px}
+.svara-kb-preview{min-height:28px;height:28px;max-height:28px;display:flex;align-items:center;gap:6px;padding:3px 7px;min-width:0;overflow:hidden;border:1px solid #547a87;border-radius:7px;background:#091f2d}
+.svara-kb-preview>span{font-size:9px;color:var(--sk-muted);white-space:nowrap;max-width:32%;overflow:hidden;text-overflow:ellipsis}
+.svara-kb-preview output{min-width:0;flex:1;white-space:pre;overflow:hidden;text-overflow:clip;direction:auto;font-family:system-ui,"Noto Sans Devanagari",sans-serif;font-size:16px;color:#f1fff9}
+.svara-kb-preview mark{background:#398c81;color:#e9ffe9}
+.svara-kb-hands{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;min-width:0;min-height:0}
+.svara-kb-hand{min-width:0}
+.svara-kb-hand-label{font-size:9px;font-weight:650;color:var(--sk-muted);line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+.svara-kb-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;min-width:0}
+.svara-kb-glyph,.svara-kb-utility{height:clamp(29px,4.9dvh,41px);min-width:0;min-height:0;display:grid;place-items:center;padding:0;border:1px solid #436d7c;border-radius:7px;background:#183a4b;color:var(--sk-ink);cursor:pointer;touch-action:none;user-select:none}
+.svara-kb-glyph:hover,.svara-kb-glyph.svara-kb-pressed{background:#285f61;border-color:#92e8d0}
+.svara-kb-five{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));width:100%;height:100%;place-items:center;pointer-events:none;font-family:system-ui,"Noto Sans Devanagari",sans-serif;line-height:1}
+.svara-kb-five span{font-size:clamp(7px,1.4vw,10px);color:#a4d1cc}
+.svara-kb-middle{font-weight:750;font-size:clamp(16px,2.5vw,24px);grid-area:2/2}
+.svara-kb-up{grid-area:1/2}.svara-kb-left{grid-area:2/1}.svara-kb-right{grid-area:2/3}.svara-kb-down{grid-area:3/2}
+.svara-kb-utility{font-size:clamp(12px,3vw,19px);font-weight:700;background:#1c4051}
+.svara-kb-utility[data-utility-id="join"],.svara-kb-utility[data-utility-id="space"]{background:#255c60;border-color:#83b8a4}
+.svara-kb-utility:active{background:#3c867b}
+.svara-kb-status{font-size:9px;color:#9bd0ce;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.svara-kb-folded .svara-kb-hands,.svara-kb-folded .svara-kb-target{display:none}
+.svara-kb-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-width:0;overflow:auto;max-height:35dvh;background:#112e3e;border:1px solid #507e84;border-radius:8px;padding:7px}
+.svara-kb-transfer-heading{grid-column:1/-1;color:#aad8ce;font-size:10px;font-weight:650}
+.svara-kb-device{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:10px}
+.svara-kb-device input{accent-color:#6bf0d0}
+.svara-kb-paste{display:grid;gap:5px;padding:7px;background:#143b48;border:1px solid #659c96;border-radius:7px}
+.svara-kb-paste label{display:grid;gap:4px;font-size:11px}
+.svara-kb-paste textarea{max-width:100%;min-height:48px;color:#fff;background:#0d2434;border:1px solid #547d83;border-radius:6px}
+.svara-kb-choice{position:fixed;z-index:1240;width:164px;height:140px;padding:4px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px;background:#1b4150;border:1px solid #9bd8ce;border-radius:12px;box-shadow:0 8px 25px #000d}
+.svara-kb-choice button{display:grid;place-items:center;border:1px solid #538487;border-radius:7px;background:#153747;color:#fff;font-size:23px;font-family:system-ui,"Noto Sans Devanagari",sans-serif;cursor:pointer}
+.svara-kb-choice-up{grid-area:1/2}.svara-kb-choice-left{grid-area:2/1}.svara-kb-choice-center{grid-area:2/2}.svara-kb-choice-right{grid-area:2/3}.svara-kb-choice-down{grid-area:3/2}
+.svara-kb-choice-close{grid-area:1/3;font-size:15px!important}
+@media(max-width:620px){
+ .svara-kb-shell{left:6px;right:6px;width:calc(100vw - 12px);max-height:50dvh;bottom:calc(55px + env(safe-area-inset-bottom,0px))}
+ .svara-kb-shell.svara-kb-inline{max-width:calc(100vw - 12px)}
+ .svara-kb-toolbar{gap:2px}
+ .svara-kb-toolbar button{font-size:9px;min-height:25px;padding:2px 4px}
+ .svara-kb-five span{font-size:clamp(7px,2.2vw,10px)}
+ .svara-kb-middle{font-size:clamp(16px,4.9vw,21px)}
+ .svara-kb-launch{bottom:calc(10px + env(safe-area-inset-bottom,0px));right:9px}
+}
+@media(max-height:600px){
+ .svara-kb-shell{padding:3px;gap:2px}
+ .svara-kb-glyph,.svara-kb-utility{height:clamp(24px,4.3dvh,31px)}
+ .svara-kb-hand-label{font-size:8px}
+ .svara-kb-preview{height:24px;min-height:24px}
+ .svara-kb-status{display:none}
+}
+@media(prefers-reduced-motion:reduce){.svara-kb-shell{scroll-behavior:auto}}

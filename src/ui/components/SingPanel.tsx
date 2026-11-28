@@ -10,6 +10,8 @@ import { ActionBar, PrimaryButton } from "./ActionBar.tsx";
 import { Menu } from "./Controls.tsx";
 import { PianoRoll } from "./PianoRoll.tsx";
 import { SongStudio } from "./SongStudio.tsx";
+import { KeyboardLauncher } from "./SanskritKeyboard.tsx";
+import { useSanskritTextField } from "../sanskritKeyboardBridge.ts";
 import { SpectrumView } from "./SpectrumView.tsx";
 import { Chip, Screen } from "./Screen.tsx";
 import { EncoderPages } from "./Encoder.tsx";
@@ -46,13 +48,16 @@ function Lyrics() {
   const demo = useSing((s) => s.playing);
   const sungAt = useSing((s) => s.at);
   const setLyrics = useSing((s) => s.setLyrics);
+  const keyboardField = useSanskritTextField("sing",lyrics,setLyrics);
   const setCursor = useSing((s) => s.setCursor);
   const at = demo ? sungAt : -1;
   const done = demo ? sungAt : cursor;
   return (
     <div className="lyrics">
+      <KeyboardLauncher target="sing" label="अ Compose Sanskrit" />
       <textarea
         value={lyrics}
+        {...keyboardField}
         onChange={(e) => setLyrics(e.target.value)}
         onKeyDown={(e) => e.stopPropagation()}
         rows={Math.min(4, lyrics.split("\n").length)}

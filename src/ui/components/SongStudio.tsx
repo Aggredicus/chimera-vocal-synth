@@ -13,6 +13,8 @@ import { lyricsToSyllables } from "../../wasm/engine.ts";
 import { useStore } from "../store.ts";
 import { playPerformance, stopSinging, useSing } from "../singing.ts";
 import { Chip } from "./Screen.tsx";
+import { KeyboardLauncher } from "./SanskritKeyboard.tsx";
+import { useSanskritTextField } from "../sanskritKeyboardBridge.ts";
 
 const MAX_FILE = 80 * 1024 * 1024;
 const MAX_SECONDS = 180;
@@ -45,6 +47,7 @@ const fix = (n: number, places = 2) => n.toFixed(places);
 export function SongStudio() {
   const [open, setOpen] = useState(false);
   const [score, setScore] = useState<PerformanceScore>(() => blankScore());
+  const keyboardField = useSanskritTextField("studio",score.lyrics,(value)=>setScore(prev=>({...prev,lyrics:value})));
   const [reference, setReference] = useState<{ name: string; url: string } | null>(null);
   const [status, setStatus] = useState("Local-only. No files are uploaded.");
   const [progress, setProgress] = useState<number | null>(null);
@@ -66,6 +69,11 @@ export function SongStudio() {
   }, [score, syllables]);
   const prepared = prep.value;
 
+  useEffect(()=>{
+    const show=()=>setOpen(true);
+    window.addEventListener("chimera-open-song-studio",show);
+    return ()=>window.removeEventListener("chimera-open-song-studio",show);
+  },[]);
   useEffect(() => () => {
     worker.current?.terminate();
     recordingRef.current?.cancel();
@@ -234,7 +242,8 @@ export function SongStudio() {
         <p className="studio-hint">Offline estimate: one dominant pitched voice. This does not identify lyrics, split harmonies, or recover accurate timing from a full mix. No uploads or external models.</p>
         <div className="studio-row">
           <label>Lyrics · Sanskrit / English
-            <textarea aria-label="Performance lyrics" rows={2} value={score.lyrics}
+            <KeyboardLauncher target="studio" label="अ Compose Sanskrit" />
+            <textarea aria-label="Performance lyrics" rows={2} value={score.lyrics} {...keyboardField}
               onChange={e => setScore(prev => ({ ...prev, lyrics: e.target.value.slice(0, 12000) }))}
               placeholder="Enter lyrics manually; ॐ नमः शिवाय।" />
           </label>
