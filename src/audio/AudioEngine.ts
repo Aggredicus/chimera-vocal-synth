@@ -21,6 +21,8 @@ export class AudioEngine {
   /** long time-domain window for the waveform scope */
   analyserScope: AnalyserNode | null = null;
   private master: GainNode | null = null;
+  private safety: DynamicsCompressorNode | null = null;
+  private initializing: Promise<void> | null = null;
   /** "close mic" chain: proximity bass, presence, compression (beatboxers cup the mic) */
   private micIn: AudioNode | null = null;
   private micOn = false;
@@ -63,14 +65,38 @@ export class AudioEngine {
   }
 
   get running(): boolean {
-    return !!this.ctx && this.ctx.state === "running";
+    return !!this.ctx && !!this.node && !this.error && this.ctx.state === "running";
   }
 
+  /** Idempotent startup: callers may race while loading the first worklet.
+   * A fatal worklet error requires an entirely fresh graph; a resumed empty context
+   * would otherwise claim "running" yet be silent forever. */
   async start(): Promise<void> {
-    if (this.ctx) {
-      await this.ctx.resume();
+    if (this.initializing) return this.initializing;
+    const job = this.startOrRecover();
+    this.initializing = job;
+    try { await job; }
+    finally { if (this.initializing === job) this.initializing = null; }
+  }
+
+  private async startOrRecover(): Promise<void> {
+    if (this.ctx && this.node && !this.error && this.ctx.state !== "closed") {
+      if (this.ctx.state !== "running") await this.ctx.resume();
+      if (this.ctx.state !== "running") throw new Error("Audio is suspended; tap Play again to resume");
       return;
     }
+    // A worklet that traps no longer processes messages; discarding the entire graph is
+    // essential before constructing a new voice. Stop all old outputs, including a recorder tap.
+    if (this.ctx) {
+      const old = this.ctx;
+      try { this.node?.disconnect(); this.master?.disconnect(); this.micIn?.disconnect(); this.safety?.disconnect(); }
+      catch { /* stale/disconnected nodes */ }
+      this.node = null; this.ctx = null; this.master = null; this.safety = null; this.micIn = null;
+      this.tap = null; this.analyser = null; this.analyserFast = null; this.analyserScope = null;
+      this.latest = null; this.latestCreature = null; this.lastPlan = null; this.load = 0;
+      await old.close().catch(() => {});
+    }
+    this.error = null;
     // 48 kHz whatever the device runs at (the browser resamples): the airway's cost grows with
     // the square of its rate, and a 192 kHz device took ~3x the CPU of 48 kHz and starved the
     // worklet (load 120-150%, no sound; issue #33)
@@ -95,8 +121,19 @@ export class AudioEngine {
     }
     this.node = node;
     const master = ctx.createGain();
+    // Separate user volume (master) from fixed internal headroom/peak safety.
     master.gain.value = 0.8;
     this.master = master;
+    const safety = ctx.createDynamicsCompressor();
+    safety.threshold.value = -16;
+    safety.knee.value = 6;
+    safety.ratio.value = 10;
+    safety.attack.value = 0.003;
+    safety.release.value = 0.16;
+    this.safety = safety;
+    const headroom = ctx.createGain();
+    headroom.gain.value = 0.7;
+    safety.connect(headroom).connect(master);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 4096;
     analyser.smoothingTimeConstant = 0.6;
@@ -112,12 +149,12 @@ export class AudioEngine {
     const shelf = ctx.createBiquadFilter();
     shelf.type = "lowshelf";
     shelf.frequency.value = 120;
-    shelf.gain.value = 9;
+    shelf.gain.value = 5;
     const presence = ctx.createBiquadFilter();
     presence.type = "peaking";
     presence.frequency.value = 3500;
     presence.Q.value = 0.8;
-    presence.gain.value = 3;
+    presence.gain.value = 2;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -28;
     comp.knee.value = 8;
@@ -125,15 +162,22 @@ export class AudioEngine {
     comp.attack.value = 0.002;
     comp.release.value = 0.12;
     const makeup = ctx.createGain();
-    makeup.gain.value = 2.2;
-    shelf.connect(presence).connect(comp).connect(makeup).connect(master);
+    // Previously 2.2x makeup plus a +9dB shelf could overload the output.
+    makeup.gain.value = 1.0;
+    shelf.connect(presence).connect(comp).connect(makeup).connect(safety);
     this.micIn = shelf;
-    node.connect(this.micOn ? shelf : master);
+    node.connect(this.micOn ? shelf : safety);
     master.connect(ctx.destination);
     master.connect(analyser);
     master.connect(fast);
     master.connect(scope);
+    node.onprocessorerror = () => {
+      if (this.node !== node) return;
+      this.error = "The audio processor stopped; restart a voice to recover";
+      master.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
+    };
     node.port.onmessage = (e: MessageEvent<FromWorklet>) => {
+      if (this.node !== node) return; // no stale message may poison a replacement
       const m = e.data;
       if (m.type === "telemetry") {
         this.latest = m;
@@ -152,12 +196,14 @@ export class AudioEngine {
         for (const l of this.readyListeners) l();
       } else if (m.type === "error") {
         this.error = m.message;
+        master.gain.setTargetAtTime(0, ctx.currentTime, 0.01);
         console.error("worklet:", m.message);
       }
     };
     await resumed;
     // a second chance where the first resume was refused (the result is what callers see)
     await ctx.resume();
+    if (ctx.state !== "running") throw new Error("Audio did not start; browser suspended playback");
   }
 
   onTelemetry(l: Listener): () => void {
@@ -242,7 +288,7 @@ export class AudioEngine {
     this.micOn = on;
     if (!this.node || !this.master || !this.micIn) return;
     this.node.disconnect();
-    this.node.connect(on ? this.micIn : this.master);
+    this.node.connect(on ? this.micIn : this.safety);
   }
 
   setBeat(m: { steps?: import("../wasm/types.ts").BeatStep[] | (import("../wasm/types.ts").BeatStep | null)[]; bpm?: number; swing?: number; playing?: boolean }): void {
@@ -264,7 +310,7 @@ export class AudioEngine {
   }
 
   setVolume(v: number): void {
-    if (this.master && this.ctx) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0.8)), this.ctx.currentTime, 0.02);
   }
 
   setBody(body: BodyMix): void {
