@@ -68,7 +68,7 @@ export function scriptPhrases(text: string): Phrase[] {
   let word = "";
   const finish = () => {
     if (segments.length) {
-      phrases.push({ segments, intonation: "flat", pause: 0.26, words });
+      phrases.push({ segments, intonation: "statement", pause: 0.26, words });
       segments = [];
       words = [];
     }
