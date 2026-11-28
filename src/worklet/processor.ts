@@ -8,7 +8,7 @@
  */
 import { writeGestures, writeSteps, fromUtf8, utf8, CONTROL_KEYS } from "../wasm/wire.ts";
 import type { ToWorklet, FromWorklet, TelemetryMessage } from "./protocol.ts";
-import type { BodyMix, CreatureTelemetry } from "../wasm/types.ts";
+import type { BodyMix } from "../wasm/types.ts";
 
 // Minimal AudioWorkletGlobalScope typings
 declare const sampleRate: number;
@@ -28,15 +28,6 @@ const TELE_HEADER = 16;
 /** gestures taken from one schedule message */
 const MAX_GESTURES = 4000;
 
-/** What the engine says about the creature it switched to (crates/chimera-wasm/src/lib.rs). */
-interface CreatureInfo {
-  id: string;
-  params: string[];
-  calls: string[];
-  tubes: { name: string; n: number }[];
-  sources: string[];
-}
-
 class ChimeraProcessor extends AudioWorkletProcessor {
   private readonly x: Exports;
   private readonly h: number;
@@ -46,7 +37,6 @@ class ChimeraProcessor extends AudioWorkletProcessor {
   private telemetryOn = true;
   private blocks = 0;
   private load = 0;
-  private creature: CreatureInfo | null = null;
 
   constructor(options: { processorOptions: { module: WebAssembly.Module } }) {
     super();
@@ -83,20 +73,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
 
   private postReady(): void {
     const x = this.x, h = this.h;
-    this.post({ type: "ready", sampleRate, body: this.body(), nPh: x.engine_n_ph(h), nOr: x.engine_n_or(h), creature: this.creature?.id ?? "human" });
-  }
-
-  /** A JSON call on this instance's engine (non-real-time: creature switches). */
-  private engineJson<T>(fn: string, args: Record<string, unknown>): T {
-    const x = this.x;
-    const bytes = utf8(JSON.stringify(args));
-    const p = x.chimera_alloc(bytes.length);
-    new Uint8Array(this.mem, p, bytes.length).set(bytes);
-    const status = x[fn](this.h, p, bytes.length);
-    x.chimera_free(p, bytes.length);
-    const v = JSON.parse(fromUtf8(new Uint8Array(this.mem, x.chimera_result_ptr(), x.chimera_result_len())));
-    if (status !== 0) throw new Error(v.error);
-    return v as T;
+    this.post({ type: "ready", sampleRate, body: this.body(), nPh: x.engine_n_ph(h), nOr: x.engine_n_or(h) });
   }
 
   /** The engine's value area, cleared to NaN ("unchanged"). */
@@ -157,27 +134,6 @@ class ChimeraProcessor extends AudioWorkletProcessor {
         writeSteps(this.mem, x.engine_records(h), [{ id: m.id, note: m.note, accent: m.accent }]);
         x.engine_beat_hit(h);
         break;
-      case "creature":
-        this.creature = m.id === "human" ? (x.engine_set_human(h), null) : this.engineJson<CreatureInfo>("engine_set_creature", { id: m.id, params: m.params ?? {} });
-        this.postReady();
-        break;
-      case "cparams": {
-        const c = this.creature;
-        if (!c) break;
-        for (const [k, val] of Object.entries(m.values)) {
-          const i = c.params.indexOf(k);
-          if (i >= 0) x.engine_creature_param(h, i, val);
-        }
-        break;
-      }
-      case "call": {
-        const i = this.creature ? this.creature.calls.indexOf(m.id) : -1;
-        if (i >= 0) x.engine_play_call(h, i, m.pitch ?? NaN, m.amp ?? NaN);
-        break;
-      }
-      case "stopCall":
-        x.engine_stop_call(h);
-        break;
     }
   }
 
@@ -216,8 +172,7 @@ class ChimeraProcessor extends AudioWorkletProcessor {
     this.load += 0.05 * (dt / budget - this.load);
     if (this.telemetryOn && !this.failed && ++this.blocks % 6 === 0) {
       try {
-        if (this.creature) this.post({ type: "ctelemetry", t: this.creatureTelemetry(this.creature), load: this.load });
-        else this.post(this.humanTelemetry());
+        this.post(this.humanTelemetry());
       } catch (err) {
         this.fail(err);
       }
@@ -248,25 +203,6 @@ class ChimeraProcessor extends AudioWorkletProcessor {
     };
   }
 
-  /** A creature's telemetry block → the message the UI reads (names from the switch's info). */
-  private creatureTelemetry(c: CreatureInfo): CreatureTelemetry {
-    const x = this.x, h = this.h;
-    const len = 4 + c.params.length + c.tubes.reduce((s, t) => s + 2 * t.n, 0) + c.sources.length;
-    const b = new Float64Array(this.mem, x.engine_creature_telemetry(h), len);
-    const [gate, outRms, clock, call] = b;
-    let o = 4;
-    const params: Record<string, number> = {};
-    for (const k of c.params) params[k] = b[o++];
-    const tubes: CreatureTelemetry["tubes"] = {};
-    for (const t of c.tubes) {
-      const areas = Float32Array.from(b.subarray(o, (o += t.n)));
-      const rms = Float32Array.from(b.subarray(o, (o += t.n)));
-      tubes[t.name] = { areas, rms };
-    }
-    const source: Record<string, number> = {};
-    for (const k of c.sources) source[k] = b[o++];
-    return { kind: "creature", id: c.id, params, gate, outRms, clock, tubes, source, call: call >= 0 ? c.calls[call] : null };
-  }
 }
 
 registerProcessor("chimera", ChimeraProcessor);
