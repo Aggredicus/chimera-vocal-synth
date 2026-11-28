@@ -5,9 +5,8 @@
  * constants below are read from the engine when this module loads.
  */
 import { call } from "./chimera.ts";
-import { CREATURE_VISUALS } from "../ui/creatureVisuals.ts";
 import type {
-  ArticKey, ArticSpec, BeatPreset, BodyMix, BeatSound, BeatStep, CreatureDef, CreatureTelemetry, DemoSong, Gesture, HumanArtic, HumanBody,
+  ArticKey, ArticSpec, BeatPreset, BodyMix, BeatSound, BeatStep, DemoSong, Gesture, HumanArtic, HumanBody,
   HumanFrame, Phrase, Plan, Segment, SkippedIpa, SungNote, Syllable, VoiceSource, VowelRef,
 } from "./types.ts";
 
@@ -26,7 +25,6 @@ interface Catalog {
   vowelTargets: Record<string, Record<string, { artic: Partial<HumanArtic>; formants: number[] }>>;
   demoSongs: DemoSong[];
   vowels: VowelRef[];
-  creatures: Omit<CreatureDef, "visual">[];
 }
 
 const CATALOG = call<Catalog>("catalog");
@@ -49,10 +47,6 @@ export const VOWEL_TARGETS = CATALOG.vowelTargets;
 export const DEMO_SONGS: readonly DemoSong[] = CATALOG.demoSongs;
 /** reference vowels (IPA chart, vowel map) */
 export const VOWELS: readonly VowelRef[] = CATALOG.vowels;
-/** the creatures, with how each is drawn */
-export const CREATURES: readonly CreatureDef[] = CATALOG.creatures.map((c) => ({ ...c, visual: CREATURE_VISUALS[c.id] }));
-export const creatureById = (id: string): CreatureDef | undefined => CREATURES.find((c) => c.id === id);
-
 // ------------------------------------------------------------------ text → phonemes
 
 /** IPA text → segments (stress marks, word breaks, multi-character symbols). */
@@ -260,11 +254,4 @@ export function airwayAreas(m: AirwayModel, artic: HumanArtic): { phAreas: numbe
 /** Transfer function (dB at 360 log-spaced frequencies 60 Hz–8 kHz) and formants. */
 export function airwayTransfer(m: AirwayModel, artic: HumanArtic): { freqs: number[]; db: number[]; formants: number[] } {
   return call("transfer", { model: m.model, artic });
-}
-
-// ------------------------------------------------------------------ creatures
-
-/** A creature's telemetry right after construction at these settings (drawn before audio starts). */
-export function creaturePreview(id: string, params?: Record<string, number>): CreatureTelemetry {
-  return call("creaturePreview", { id, params: params ?? {} });
 }
