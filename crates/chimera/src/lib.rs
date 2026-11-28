@@ -20,8 +20,6 @@ pub mod anatomy {
 
 pub mod sources {
     pub mod glottis;
-    pub mod syrinx;
-    pub mod valves;
 }
 
 pub mod control {
