@@ -41,6 +41,8 @@ class ChimeraProcessor extends AudioWorkletProcessor {
   private readonly x: Exports;
   private readonly h: number;
   private failed = false;
+  /** Live safety: an FDTD numerical fault must not poison the speakers or future audio. */
+  private invalidBlocks = 0;
   private telemetryOn = true;
   private blocks = 0;
   private load = 0;
@@ -191,6 +193,19 @@ class ChimeraProcessor extends AudioWorkletProcessor {
     try {
       const p = this.x.engine_render(this.h, ch0.length);
       ch0.set(new Float32Array(this.mem, p, ch0.length));
+      // The physical engine normally limits to <1.0. Avoid passing NaN/Inf or a
+      // runaway numerical state to the browser's audio graph after a long session.
+      let unsafe = false;
+      for (let i = 0; i < ch0.length; i++) {
+        const v = ch0[i];
+        if (!Number.isFinite(v)) { ch0[i] = 0; unsafe = true; }
+        else if (v > 1 || v < -1) ch0[i] = Math.tanh(v);
+      }
+      if (unsafe) {
+        this.invalidBlocks++;
+        ch0.fill(0);
+        if (this.invalidBlocks >= 1) this.fail(new Error("Non-finite physical-airway output; restart audio"));
+      } else this.invalidBlocks = 0;
     } catch (err) {
       ch0.fill(0);
       this.fail(err);

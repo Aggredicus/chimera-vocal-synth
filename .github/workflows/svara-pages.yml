@@ -1,7 +1,7 @@
 name: Build and publish CHIMERA-based Svara
 on:
   push:
-    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio]
+    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom]
     paths:
       - "crates/**"
       - "src/**"
@@ -50,6 +50,10 @@ jobs:
           bun tests/sanskrit-browser-smoke.ts
       - name: Browser smoke test for song upload and physical performance
         run: bun tests/song-studio-browser.ts
+      - name: Stress all voice modes and measure post-limiter peak
+        run: bun tests/audio-session-browser.ts
+      - name: Test mobile and desktop recovery after suspended or failed audio processors
+        run: bun tests/audio-recovery-browser.ts
       - name: Upload versioned site artifact
         uses: actions/upload-artifact@v4
         with:

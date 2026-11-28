@@ -2781,3 +2781,11 @@ input[type="range"]::-moz-range-thumb {
   .studio-table select { min-width:58px;max-width:110px;font-size:12px; }
   .studio-table-wrap { max-height:400px; }
 }
+
+/* An audio processor may recover after a browser background/suspend or numerical fault.
+ * A visible restart action is preferable to leaving every subsequent voice silent. */
+.audio-recover { border:1px solid #d9a873; border-radius:3px; color:#f8dfad; background:#49312b;
+  font:inherit; font-size:11px; padding:5px 7px; cursor:pointer; }
+.audio-recover:disabled{ opacity:.55; cursor:wait; }
+.audio-warning{ color:#eec494; font-size:10px; white-space:nowrap; }
+@media(max-width:640px){.audio-recover{font-size:10px;padding:4px 5px}.audio-warning{font-size:9px}}

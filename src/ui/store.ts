@@ -149,7 +149,7 @@ export const useStore = create<State>((set, get) => ({
     if (prev === m) return;
     session++;
     // notes held across the switch would keep breathing into the other voice
-    set({ mode: m, heldNotes: [] });
+    set({ mode: m, heldNotes: [], hold: false });
     if (prev === "play" && !get().source.voiced) {
       whisperInPlay = true;
       get().setSource({ voiced: true });
@@ -160,6 +160,7 @@ export const useStore = create<State>((set, get) => ({
     }
     // speech belongs to Speak: under a creature the human clock stops and it would resume later
     if (prev === "speak" || m === "bestiary") stopSpeaking();
+    if (prev === "bestiary") engine.stopCall();
     if ((prev === "bestiary") !== (m === "bestiary")) {
       // a sustain belongs to the voice it was started on
       set({ hold: false });
@@ -259,9 +260,9 @@ export const useStore = create<State>((set, get) => ({
       });
   },
   start: () => {
-    if (get().started) return Promise.resolve();
+    if (get().started && engine.running) return Promise.resolve();
     if (startPromise) return startPromise;
-    set({ starting: true, startError: null });
+    set({ starting: true, started: false, startError: null });
     startPromise = (async () => {
       try {
         await engine.start();
@@ -279,7 +280,7 @@ export const useStore = create<State>((set, get) => ({
         updateGate(s);
         set({ started: true, starting: false });
       } catch (e) {
-        set({ starting: false, startError: e instanceof Error ? e.message : String(e) });
+        set({ started: false, starting: false, startError: e instanceof Error ? e.message : String(e) });
       } finally {
         startPromise = null;
       }

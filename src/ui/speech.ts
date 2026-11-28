@@ -24,6 +24,14 @@ export interface SpokenPlan {
 let current: SpokenPlan | null = null;
 /** the plan a stop cut short: its words are no longer being said */
 let cutId = -1;
+/** Invalidates text/dictionary loads that complete after Stop or a mode switch. */
+let speechRevision = 0;
+engine.onReset(() => {
+  ++speechRevision;
+  current = null;
+  cutId = -1;
+  for (const l of listeners) l(null);
+});
 const listeners = new Set<(p: SpokenPlan | null) => void>();
 engine.onPlanned((m) => {
   if (current && m.id === current.id) {
@@ -50,6 +58,7 @@ export function transcribe(phrases: { segments: Segment[]; intonation?: string }
 }
 
 export function speakPhrases(phrases: { segments: Segment[]; intonation?: "statement" | "question" | "flat"; pause?: number; words?: string[] }[], o: { body: BodyMix; rate: number; f0: number }): SpokenPlan {
+  ++speechRevision;
   const plan = planPhrases(phrases, { body: o.body, t0: 0, rate: o.rate, f0: o.f0 });
   const id = engine.schedule({ gestures: plan.gestures.map((g: Gesture) => ({ ...g, targets: { ...g.targets } })), segments: plan.segments, end: plan.end });
   current = { plan, offset: null, id, transcription: transcribe(phrases), words: wordSpans(phrases, plan) };
@@ -96,6 +105,7 @@ export function scriptPhrases(text: string): Phrase[] {
 
 export async function speakText(text: string, o: { ipa: boolean; body: BodyMix; rate: number; f0: number }): Promise<SpokenPlan | null> {
   if (!text.trim()) return null;
+  const revision = ++speechRevision;
   let phrases: Phrase[];
   if (o.ipa) phrases = ipaToPhrases(text);
   else if (/[\u0900-\u097F]/u.test(text)) {
@@ -111,11 +121,12 @@ export async function speakText(text: string, o: { ipa: boolean; body: BodyMix; 
     }
     phrases = g2p.toPhrases(text);
   }
-  if (!phrases.length) return null;
+  if (revision !== speechRevision || !phrases.length) return null;
   return speakPhrases(phrases, o);
 }
 
 export function stopSpeaking(): void {
+  ++speechRevision;
   engine.stopSpeech();
   if (current) cutId = current.id;
 }
