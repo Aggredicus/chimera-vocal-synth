@@ -31,7 +31,7 @@ describe("Svara screenshot keyboard independent Unicode model",()=>{
   });
   test("backspace removes one grapheme, not half a Devanagari vowel",()=>{
     expect(deleteGrapheme("का",end("का")).text).toBe("");
-    expect(deleteGrapheme("नमः",end("नमः")).text).toBe("नम");
+    expect(deleteGrapheme("नमः",end("नमः")).text).toBe("न");
     expect(moveCaret("नमः",end("नमः"),-1).start).toBeLessThan(3);
   });
   test("length bounded and caret remains valid",()=>{
