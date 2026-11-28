@@ -12,8 +12,6 @@ import { ActionBar, PrimaryButton } from "./components/ActionBar.tsx";
 import { Segmented, Toggle } from "./components/Controls.tsx";
 import { Chip, Screen } from "./components/Screen.tsx";
 import { SpeakRight, speechInfo, speechSlots, speechWords } from "./components/SpeakPanel.tsx";
-import { BestiaryRight } from "./components/BestiaryPanel.tsx";
-import { CreatureView } from "./components/CreatureView.tsx";
 import { BeatboxRight, BeatOverlay, beatInfo, beatSlots } from "./components/BeatboxPanel.tsx";
 import { SingRight, singInfo, singWords } from "./components/SingPanel.tsx";
 import type { Mode } from "./store.ts";
@@ -61,7 +59,6 @@ function TopBar() {
           { value: "play", label: "Play" },
           { value: "speak", label: "Speak" },
           { value: "sing", label: "Sing" },
-          { value: "bestiary", label: "Bestiary" },
           { value: "beatbox", label: "Beatbox" },
         ]}
       />
@@ -101,14 +98,13 @@ function TopBar() {
 function ViewToggles() {
   const view = useStore((s) => s.view);
   const setView = useStore((s) => s.setView);
-  const bestiary = useStore((s) => s.mode === "bestiary");
   return (
     <div className="view-toggles">
-      {!bestiary && <Toggle label="3D" checked={view.threeD} onChange={(v) => setView({ threeD: v })} />}
+      <Toggle label="3D" checked={view.threeD} onChange={(v) => setView({ threeD: v })} />
       <Toggle label="Sound pressure" checked={view.pressure} onChange={(v) => setView({ pressure: v })} />
-      {!bestiary && <Toggle label="Airflow" checked={view.particles} onChange={(v) => setView({ particles: v })} />}
-      <Toggle label={bestiary ? "Labels" : "Measurements"} checked={view.calipers} onChange={(v) => setView({ calipers: v })} />
-      {!bestiary && <Toggle label="Grid" checked={view.grid} onChange={(v) => setView({ grid: v })} />}
+      <Toggle label="Airflow" checked={view.particles} onChange={(v) => setView({ particles: v })} />
+      <Toggle label="Measurements" checked={view.calipers} onChange={(v) => setView({ calipers: v })} />
+      <Toggle label="Grid" checked={view.grid} onChange={(v) => setView({ grid: v })} />
     </div>
   );
 }
@@ -134,16 +130,15 @@ function BodyControl() {
   );
 }
 
-/** The tall left screen: the face (or the creature) with its overlays. No title: it shows itself. */
+/** The live human vocal tract and its overlays. */
 function LeftScreen() {
   const mode = useStore((s) => s.mode);
   const threeD = useStore((s) => s.view.threeD);
-  const bestiary = mode === "bestiary";
   const Face = threeD ? AnatomyView3D : AnatomyView;
   return (
-    <Screen className="left" focus lead={bestiary ? undefined : <BodyControl />} label={bestiary ? "Live creature airway" : "Live vocal tract"} tools={<ViewToggles />}>
+    <Screen className="left" focus lead={<BodyControl />} label="Live vocal tract" tools={<ViewToggles />}>
       <Suspense fallback={null}>
-        {bestiary ? <CreatureView /> : mode === "speak" ? <Face slots={speechSlots} info={speechInfo} overlay={speechWords} /> : mode === "sing" ? <Face info={singInfo} overlay={singWords} /> : mode === "beatbox" ? <Face slots={beatSlots} info={beatInfo} showFormants={false} /> : <Face />}
+        {mode === "speak" ? <Face slots={speechSlots} info={speechInfo} overlay={speechWords} /> : mode === "sing" ? <Face info={singInfo} overlay={singWords} /> : mode === "beatbox" ? <Face slots={beatSlots} info={beatInfo} showFormants={false} /> : <Face />}
       </Suspense>
       {mode === "beatbox" && <BeatOverlay />}
     </Screen>
@@ -211,7 +206,7 @@ function Wall() {
       <TopBar />
       <main className={`wall wall-${mode}`}>
         <LeftScreen />
-        {mode === "play" ? <PlayRight /> : mode === "speak" ? <SpeakRight /> : mode === "sing" ? <SingRight /> : mode === "beatbox" ? <BeatboxRight /> : <BestiaryRight />}
+        {mode === "play" ? <PlayRight /> : mode === "speak" ? <SpeakRight /> : mode === "sing" ? <SingRight /> : <BeatboxRight />}
       </main>
     </div>
   );
