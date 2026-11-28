@@ -320,7 +320,7 @@ export class AudioEngine {
   setMic(on: boolean): void {
     if (on === this.micOn) return;
     this.micOn = on;
-    if (!this.node || !this.master || !this.micIn) return;
+    if (!this.node || !this.master || !this.micIn || !this.safety) return;
     this.node.disconnect();
     this.node.connect(on ? this.micIn : this.safety);
   }
