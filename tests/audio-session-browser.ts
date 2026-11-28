@@ -61,6 +61,16 @@ try {
       await page.waitForTimeout(200);
       await sample();
     }
+    // Rebuilding the physical airway for a different body must invalidate the old
+    // voice's score but still permit the next new phoneme.
+    const bodies=page.getByRole("radiogroup",{name:"Body"});
+    await page.getByRole("radio",{name:"Speak"}).click();
+    for (const voice of ["Female","Child","Male"]) {
+      await bodies.getByRole("radio",{name:voice}).click();
+      await page.locator(".sanskrit-phone").nth(2).click();
+      await page.waitForTimeout(240);
+      await sample();
+    }
     assert.deepEqual(errors,[],"No browser exceptions across 18 transitions: "+errors.join("; "));
     assert.equal(await page.getByRole("button",{name:"↻ Restart audio"}).count(),0,"No recovery should be necessary in ordinary use");
     const peaks=health.map(h=>h.peak);
