@@ -13,7 +13,7 @@ import "./SanskritKeyboard.css";
 
 type Ink = { ticket:number; value:string; kind:KeyKind } | null;
 type Gesture = { ticket:number; id:number; startX:number; startY:number; at:number; group:GlyphGroup; kind:KeyKind };
-type Choice = { gesture:Gesture; x:number; y:number };
+type Choice = { gesture:Gesture; x:number; y:number; active:Direction };
 type UndoFrame = { text:string; range:Caret };
 const TARGETS:VoiceTextTarget[]=["speak","sing","studio"];
 const directions:Direction[]=["up","left","center","right","down"];
@@ -145,36 +145,53 @@ export function SanskritKeyboard() {
       if(v)write(v.value,v.kind);
     }
   };
+  const setMenu=(v:Choice|null)=>{choiceRef.current=v;setChoice(v);};
   const keyDown=(group:GlyphGroup,kind:KeyKind,e:ReactPointerEvent<HTMLButtonElement>)=>{
     if(e.pointerType==="mouse"&&e.button!==0)return;
-    // Do not let a dismissed long-press block a later touch's ordered insertion.
-    if(choiceRef.current){settle(choiceRef.current.gesture.ticket,null);choiceRef.current=null;setChoice(null);}
+    // Preview appears immediately as in the original modal design, not after release.
+    if(choiceRef.current){
+      settle(choiceRef.current.gesture.ticket,null);setMenu(null);
+    }
     const g:Gesture={id:e.pointerId,ticket:ticket.current++,startX:e.clientX,startY:e.clientY,
       at:performance.now(),group,kind};
     gestures.current.set(e.pointerId,g);
+    const rect=e.currentTarget.getBoundingClientRect();
+    const left=Math.max(5,Math.min(innerWidth-169,rect.left+rect.width/2-82));
+    const top=rect.top>154?rect.top-146:Math.max(5,Math.min(innerHeight-148,rect.bottom+5));
+    setMenu({gesture:g,x:left,y:top,active:"center"});
     e.currentTarget.setPointerCapture(e.pointerId);
     e.currentTarget.classList.add("svara-kb-pressed");
+  };
+  const keyMove=(e:ReactPointerEvent<HTMLButtonElement>)=>{
+    const g=gestures.current.get(e.pointerId);
+    if(!g)return;
+    const dir=flickDirection(e.clientX-g.startX,e.clientY-g.startY);
+    const old=choiceRef.current;
+    if(old?.gesture.ticket===g.ticket&&old.active!==dir)
+      setMenu({...old,active:dir});
   };
   const keyUp=(e:ReactPointerEvent<HTMLButtonElement>)=>{
     const g=gestures.current.get(e.pointerId);
     if(!g)return;
     gestures.current.delete(e.pointerId);
     e.currentTarget.classList.remove("svara-kb-pressed");
-    const dx=e.clientX-g.startX,dy=e.clientY-g.startY;
-    const d=flickDirection(dx,dy);
-    if(d==="center" && performance.now()-g.at>=330){
-      const rect=e.currentTarget.getBoundingClientRect();
-      const x=Math.max(5,Math.min(innerWidth-175,rect.left+rect.width/2-82));
-      const y=rect.top>158?rect.top-152:Math.min(innerHeight-152,rect.bottom+5);
-      setChoice({gesture:g,x,y});
-      setMessage("Choose one of the five visible letters.");
-    }else settle(g.ticket,{ticket:g.ticket,value:showGlyph(g.group,d),kind:g.kind});
+    const d=flickDirection(e.clientX-g.startX,e.clientY-g.startY);
+    // A long press with no swipe leaves the five-way chooser open for tapping.
+    if(d==="center"&&performance.now()-g.at>=330){
+      const old=choiceRef.current;
+      if(old?.gesture.ticket===g.ticket)setMenu({...old,active:"center"});
+      setMessage("Tap a highlighted letter in the preview.");
+    }else{
+      settle(g.ticket,{ticket:g.ticket,value:showGlyph(g.group,d),kind:g.kind});
+      if(choiceRef.current?.gesture.ticket===g.ticket)setMenu(null);
+    }
   };
   const keyCancel=(e:ReactPointerEvent<HTMLButtonElement>)=>{
     const g=gestures.current.get(e.pointerId);if(!g)return;
     gestures.current.delete(e.pointerId);
     e.currentTarget.classList.remove("svara-kb-pressed");
     settle(g.ticket,null);
+    if(choiceRef.current?.gesture.ticket===g.ticket)setMenu(null);
   };
   const arrowKey=(g:GlyphGroup,kind:KeyKind,e:ReactKeyboardEvent<HTMLButtonElement>)=>{
     const map:Partial<Record<string,Direction>>={ArrowUp:"up",ArrowDown:"down",ArrowRight:"right",ArrowLeft:"left"};
@@ -191,7 +208,7 @@ export function SanskritKeyboard() {
   const glyphKey=(g:GlyphGroup,kind:KeyKind,i:number)=>
     <button type="button" key={kind+i} className="svara-kb-glyph" title={g.explanation}
       aria-label={g.explanation+"; tap center, flick up right down left for alternatives"}
-      onPointerDown={e=>keyDown(g,kind,e)} onPointerUp={keyUp} onPointerCancel={keyCancel}
+      onPointerDown={e=>keyDown(g,kind,e)} onPointerMove={keyMove} onPointerUp={keyUp} onPointerCancel={keyCancel}
       onKeyDown={e=>arrowKey(g,kind,e)} onClick={e=>{if(e.detail===0)write(g.center,kind)}}>
       <span className="svara-kb-five" aria-hidden="true">
         <span className="svara-kb-up">{g.up}</span><span className="svara-kb-left">{g.left}</span>
@@ -320,7 +337,7 @@ export function SanskritKeyboard() {
       </div>}
       {choice&&<div className="svara-kb-choice" style={{left:choice.x,top:choice.y}} role="group" aria-label="Choose Sanskrit glyph">
         {directions.map(d=><button type="button" className={"svara-kb-choice-"+d} key={d}
-          aria-label={d+" "+showGlyph(choice.gesture.group,d)} onClick={()=>selectChoice(d)}>
+          aria-label={d+" "+showGlyph(choice.gesture.group,d)} data-active={d===choice.active} onClick={()=>selectChoice(d)}>
           {showGlyph(choice.gesture.group,d)}</button>)}
         <button type="button" className="svara-kb-choice-close" aria-label="Cancel glyph selection"
           onClick={()=>{settle(choice.gesture.ticket,null);setChoice(null)}}>×</button>
