@@ -54,6 +54,9 @@ interface SingState {
   /** index in `syllables` of the one the tune is singing (−1: none, or the tune sings "la") */
   at: number;
   setLyrics: (text: string) => void;
+  /** Explicit preview calculation; typing never runs the phonetic frontend. */
+  calculatePhonetics: () => void;
+  phoneticsReady: boolean;
   setCursor: (i: number) => void;
   setVibrato: (cents: number) => void;
   setTune: (id: string) => void;
@@ -84,7 +87,8 @@ const atLoad = kept();
 
 export const useSing = create<SingState>((set, get) => ({
   lyrics: atLoad.lyrics,
-  syllables: lyricsToSyllables(atLoad.lyrics),
+  syllables: [],
+  phoneticsReady: false,
   cursor: 0,
   vibrato: 35,
   tune: atLoad.tune,
@@ -93,8 +97,14 @@ export const useSing = create<SingState>((set, get) => ({
   playing: null,
   at: -1,
   setLyrics: (text) => {
-    stopDemo();
-    set({ lyrics: text, syllables: lyricsToSyllables(text), cursor: 0 });
+    if (get().playing) stopDemo();
+    // Editing is intentionally cheap. Analysis runs only when the user requests
+    // phonetic preview or begins playback, not after every keyboard gesture.
+    set({ lyrics: text, phoneticsReady: false });
+  },
+  calculatePhonetics: () => {
+    const syllables=lyricsToSyllables(get().lyrics);
+    set({ syllables, phoneticsReady: true, cursor: Math.min(get().cursor,Math.max(0,syllables.length-1)) });
   },
   setCursor: (i) => set({ cursor: Math.max(0, Math.min(i, Math.max(0, get().syllables.length - 1))) }),
   setVibrato: (cents) => set({ vibrato: cents }),
@@ -103,13 +113,16 @@ export const useSing = create<SingState>((set, get) => ({
   setKey: (semitones) => set({ key: semitones }),
 }));
 
+let saveLyricsTimer: ReturnType<typeof setTimeout> | undefined;
 useSing.subscribe((s, p) => {
   if (s.lyrics === p.lyrics && s.tune === p.tune && s.tempo === p.tempo && s.key === p.key) return;
-  try {
-    localStorage.setItem(KEPT, JSON.stringify({ lyrics: s.lyrics, tune: s.tune, tempo: s.tempo, key: s.key }));
-  } catch {
-    // not kept: the session still works
-  }
+  // Avoid synchronous localStorage writes after every thumb gesture.
+  if(saveLyricsTimer!==undefined)clearTimeout(saveLyricsTimer);
+  saveLyricsTimer=setTimeout(()=>{
+    const state=useSing.getState();
+    try{localStorage.setItem(KEPT,JSON.stringify({lyrics:state.lyrics,tune:state.tune,tempo:state.tempo,key:state.key}));}
+    catch{/* private mode is in-memory */}
+  },450);
 });
 
 /** Load the pronouncing dictionary, then re-read the lyrics with it (the cursor stays). */
@@ -118,9 +131,8 @@ export function ensureDictionary(): void {
   g2p
     .load()
     .then(() => {
-      const s = useSing.getState();
-      const syllables = lyricsToSyllables(s.lyrics);
-      useSing.setState({ syllables, cursor: Math.min(s.cursor, Math.max(0, syllables.length - 1)) });
+      // Dictionary warm-up is not permission to recalculate on its arrival.
+      // The explicit Calculate phonetics button (or Perform) owns that work.
     })
     .catch(() => {
       // no dictionary: the letter-to-sound rules keep working
@@ -317,11 +329,8 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   stopSinging();
   const token = demoToken;
   await ready?.();
-  try {
-    await g2p.load();
-  } catch {
-    // letter-to-sound rules
-  }
+  // No network dictionary is required to perform Sanskrit. English falls back
+  // to bundled grapheme-to-phoneme rules when the optional dictionary is absent.
   if (token !== demoToken) return false;
   const st = useSing.getState();
   // read again: the dictionary may have arrived since the words were typed
@@ -345,7 +354,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
   notes.forEach((n, i) => parent.push(n.syl.melisma && i > 0 ? parent[i - 1] : i));
   const shown = parent.map((p) => written(notes[p].syl));
   demoRun = { id: planId, times, midi: notes.map((n) => n.midi), text: notes.map((n) => n.syl.text), shown, parent, from: own.length ? from : from.map(() => -1), end: plan.end, offset: null, hooks };
-  useSing.setState({ syllables: own, cursor: Math.min(st.cursor, Math.max(0, own.length - 1)), playing: tune.id, at: -1 });
+  useSing.setState({ syllables: own, phoneticsReady:true, cursor: Math.min(st.cursor, Math.max(0, own.length - 1)), playing: tune.id, at: -1 });
   return true;
 }
 
@@ -381,7 +390,7 @@ export async function playPerformance(score: PerformanceScore, body: BodyMix,
   const shown = parent.map((p) => written(notes[p].syl));
   demoRun = { id: planId, times, midi: notes.map(n => n.midi), text: notes.map(n => n.syl.text),
     shown, parent, from, end: plan.end, offset: null, hooks };
-  useSing.setState({ lyrics: score.lyrics, syllables: syls, cursor: 0, playing: "imported-score", at: -1 });
+  useSing.setState({ lyrics: score.lyrics, syllables: syls, phoneticsReady:true, cursor: 0, playing: "imported-score", at: -1 });
   return true;
 }
 
