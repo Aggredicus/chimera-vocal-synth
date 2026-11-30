@@ -77,10 +77,22 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 const cents = (f: number, midi: number) => 1200 * Math.log2(f / midiToHz(midi));
 
 describe("Sing mode, live keys", () => {
+  test("draft typing never recalculates phonetics until explicitly requested",()=>{
+    const st=useSing.getState();
+    st.setLyrics("ॐ नमः");
+    expect(useSing.getState().phoneticsReady).toBe(false);
+    expect(useSing.getState().lyrics).toBe("ॐ नमः");
+    useSing.getState().calculatePhonetics();
+    expect(useSing.getState().phoneticsReady).toBe(true);
+    expect(useSing.getState().syllables.length).toBeGreaterThan(0);
+    useSing.getState().setLyrics("ॐ नमः शिवाय");
+    expect(useSing.getState().phoneticsReady).toBe(false);
+  });
   test("each key sings the next syllable at its pitch; legato, melisma and release to silence", () => {
     voice = new WasmVoice(FS);
     useSing.getState().setVibrato(0);
     useSing.getState().setLyrics("la ma -");
+    useSing.getState().calculatePhonetics();
     expect(useSing.getState().syllables.map((s) => s.text)).toEqual(["la", "ma", "~"]);
     run(0.1);
 
@@ -129,6 +141,7 @@ describe("Sing mode, live keys", () => {
     const level = (velocity: number) => {
       voice = new WasmVoice(FS);
       useSing.getState().setLyrics("ah");
+    useSing.getState().calculatePhonetics();
       run(0.05);
       singNoteOn(50, velocity, MALE);
       const r = run(0.5);
@@ -164,6 +177,7 @@ describe("Sing mode, live keys", () => {
     voice = new WasmVoice(FS);
     const sing = useSing.getState;
     sing().setLyrics("my own words to sing");
+    useSing.getState().calculatePhonetics();
     sing().setCursor(2);
     let ended = 0;
     await playTune("joyful", MALE, () => Promise.resolve(), { onEnd: () => ended++ });
@@ -188,6 +202,7 @@ describe("Sing mode, live keys", () => {
     // words typed during a tune stop it
     await playTune("joyful", MALE, () => Promise.resolve());
     sing().setLyrics("typed during the song");
+    useSing.getState().calculatePhonetics();
     expect(sing().playing).toBeNull();
     expect(sing().lyrics).toBe("typed during the song");
   });
@@ -222,18 +237,21 @@ describe("Sing mode, live keys", () => {
     voice = new WasmVoice(FS);
     const sing = useSing.getState;
     sing().setLyrics("");
+    useSing.getState().calculatePhonetics();
     expect(await playTune("somber", MALE, () => Promise.resolve())).toBe(true);
     planned({ type: "planned", id: 1, t0: voice.clock - 0.5, end: 0 });
     tickSinging();
     expect(sing().at).toBe(-1);
     stopSinging();
     sing().setLyrics("Hello there");
+    useSing.getState().calculatePhonetics();
   });
 
   test("a quick next note drops the last one's breath-out; leaving Sing cancels a pending ending", () => {
     voice = new WasmVoice(FS);
     useSing.getState().setVibrato(0);
     useSing.getState().setLyrics("cat dog");
+    useSing.getState().calculatePhonetics();
     run(0.05);
     singNoteOn(50, 96, MALE);
     run(0.4);
@@ -255,6 +273,7 @@ describe("Sing mode, live keys", () => {
   test("overlapping endings all stay owned: a stop cancels every one", () => {
     voice = new WasmVoice(FS);
     useSing.getState().setLyrics("cats dogs");
+    useSing.getState().calculatePhonetics();
     run(0.05);
     singNoteOn(50, 96, MALE);
     run(0.3);
@@ -277,6 +296,7 @@ describe("keys pressed before the audio has started", () => {
     useStore.setState({ started: false, mode: "play" });
     useStore.getState().setMode("sing");
     useSing.getState().setLyrics("one two three");
+    useSing.getState().calculatePhonetics();
     let scheduled = 0;
     const sg = engineStub.scheduleGestures as typeof fakeEngine.scheduleGestures;
     engineStub.scheduleGestures = (gs: Gesture[], lead?: number) => (scheduled++, sg(gs, lead));

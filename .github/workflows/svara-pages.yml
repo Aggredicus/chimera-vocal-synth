@@ -64,6 +64,8 @@ jobs:
         run: bun tests/sanskrit-offline-audio-browser.ts
       - name: Verify compact Sanskrit thumb keyboard on mobile and desktop
         run: bun tests/sanskrit-keyboard-browser.ts
+      - name: Verify manual phonetics, animated glyph chooser, universal recording, cold Play audio
+        run: bun tests/keyboard-record-phonetics-browser.ts
       - name: Upload versioned site artifact
         uses: actions/upload-artifact@v4
         with:

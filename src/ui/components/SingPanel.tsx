@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store.ts";
-import { useSing, playTune, stopSinging, soundingSyllable, sungNow, TUNES, ensureDictionary } from "../singing.ts";
+import { useSing, playTune, stopSinging, soundingSyllable, sungNow, TUNES } from "../singing.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { canRecord, Clip } from "../../song/record.ts";
 import { mouthWords } from "../mouthWords.ts";
@@ -48,6 +48,8 @@ function Lyrics() {
   const demo = useSing((s) => s.playing);
   const sungAt = useSing((s) => s.at);
   const setLyrics = useSing((s) => s.setLyrics);
+  const ready = useSing((s) => s.phoneticsReady);
+  const calculate = useSing((s) => s.calculatePhonetics);
   const keyboardField = useSanskritTextField("sing",lyrics,setLyrics);
   const setCursor = useSing((s) => s.setCursor);
   const at = demo ? sungAt : -1;
@@ -65,6 +67,10 @@ function Lyrics() {
         placeholder="Type the words to sing"
         title="Sing sings these words to the tune, a line to each of its phrases. Each key sings the next syllable; hold a key while you press the next one to sing legato. A lone “-” between words holds a vowel over several notes; hyphens split a word your way (“ti-ger”)."
       />
+      <div className="phonetics-action-row">
+        <button type="button" onClick={calculate} aria-label="Calculate singing phonetics">Calculate phonetics</button>
+        <span aria-live="polite">{ready?"Phonetic preview ready":"Preview out of date · calculate when ready"}</span>
+      </div>
       <div className="sanskrit-vowels" role="group" aria-label="Chant examples using CHIMERA's physical voice">
         <Chip toggle={false} onClick={() => setLyrics("ॐ नमः शिवाय।")} title="Load a Shiva mantra">Śiva mantra</Chip>
         <Chip toggle={false} onClick={() => setLyrics("सर्वे भवन्तु सुखिनः।")} title="Load a Sanskrit peace mantra">Peace mantra</Chip>
@@ -261,7 +267,7 @@ function SingActions() {
 export function SingRight() {
   // the pronouncing dictionary for the lyrics: here rather than on the mode switch, since the app
   // opens on Sing without one
-  useEffect(ensureDictionary, []);
+  // Phonetic preview is never prepared automatically on mount.
   const ring = useStore((s) => s.artic.epilarynx >= RING - 0.05);
   const next = useSing((s) => (s.playing ? null : (s.syllables[s.cursor]?.text ?? null)));
   return (

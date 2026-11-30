@@ -3,7 +3,7 @@
  * editable note/syllable score, and live physical-voice performance + head video.
  * Never claims to infer words or separate a choir from a mixed recording.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { engine } from "../../audio/AudioEngine.ts";
 import { canRecord, Clip } from "../../song/record.ts";
 import { alignEstimatedNotes, blankScore, midiLabel, toChimeraNotes, updateNote, validateScore,
@@ -62,12 +62,21 @@ export function SongStudio() {
   const playing = useSing(s => s.playing === "imported-score");
   const start = useStore(s => s.start);
   const body = useStore(s => s.body);
-  const syllables = useMemo(() => lyricsToSyllables(score.lyrics), [score.lyrics]);
-  const prep = useMemo(() => {
-    try { return { value: toChimeraNotes(score, syllables), error: "" }; }
-    catch (e) { return { value: null, error: e instanceof Error ? e.message : String(e) }; }
-  }, [score, syllables]);
-  const prepared = prep.value;
+  // Expensive Unicode/phonetic analysis is a deliberate operation, never run
+  // automatically on every keyboard gesture, note edit or React render.
+  const [phonetics, setPhonetics] = useState<{
+    source: string; syllables: ReturnType<typeof lyricsToSyllables>; heldGapSeconds: number;
+  }>({ source:"", syllables:[], heldGapSeconds:0 });
+  const syllables=phonetics.syllables;
+  const phoneticsReady=phonetics.source===score.lyrics;
+  const calculatePhonetics=()=>{
+    try{
+      const syllables=lyricsToSyllables(score.lyrics);
+      const planned=toChimeraNotes(score,syllables);
+      setPhonetics({source:score.lyrics,syllables,heldGapSeconds:planned.heldGapSeconds});
+      setStatus("Phonetic preview calculated. It will remain unchanged until you recalculate.");
+    }catch(e){setStatus("Phonetic calculation failed: "+String(e));}
+  };
 
   useEffect(()=>{
     const show=()=>setOpen(true);
@@ -90,7 +99,9 @@ export function SongStudio() {
   };
   const playback = async (record = false) => {
     if (playing || pending) { stop(); return; }
-    if (!prepared?.notes.length) { setStatus(prep.error || "No notes available. Load audio or use the demo score."); return; }
+    if (!score.notes.length) { setStatus("No notes available. Load audio or use the demo score."); return; }
+    // Actual synthesis prepares the current text once on demand even if its
+    // optional preview has not been calculated yet. Never play stale lyrics.
     const token = ++request.current;
     const k = record ? ++take.current : take.current;
     let mine: Clip | null = null;
@@ -210,8 +221,12 @@ export function SongStudio() {
     }]}));
     setPage(Math.floor(score.notes.length / PAGE_SIZE));
   };
-  const reassign = () => setScore(prev => ({ ...prev,
-    notes: alignEstimatedNotes(prev.notes, syllables) }));
+  const reassign = () => {
+    const text = score.lyrics;
+    const calculated=phoneticsReady?syllables:lyricsToSyllables(text);
+    if(!phoneticsReady)setPhonetics({source:text,syllables:calculated,heldGapSeconds:0});
+    setScore(prev => ({...prev,notes:alignEstimatedNotes(prev.notes,calculated)}));
+  };
   const noteRows = score.notes.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const maxPage = Math.max(0, Math.ceil(score.notes.length / PAGE_SIZE) - 1);
   const span = Math.max(1, ...score.notes.map(n => n.startSeconds + n.durationSeconds));
@@ -243,6 +258,9 @@ export function SongStudio() {
         <div className="studio-row">
           <label>Lyrics · Sanskrit / English
             <KeyboardLauncher target="studio" label="अ Compose Sanskrit" />
+            <button type="button" className="phonetics-calculate" onClick={calculatePhonetics}
+              aria-label="Calculate Song Studio phonetics">Calculate phonetics</button>
+            <span className="phonetics-state" aria-live="polite">{phoneticsReady?"Preview ready":"Preview not calculated · editing stays fast"}</span>
             <textarea aria-label="Performance lyrics" rows={2} value={score.lyrics} {...keyboardField}
               onChange={e => setScore(prev => ({ ...prev, lyrics: e.target.value.slice(0, 12000) }))}
               placeholder="Enter lyrics manually; ॐ नमः शिवाय।" />
@@ -254,7 +272,7 @@ export function SongStudio() {
         </div>
         <div className="studio-facts">
           {score.notes.length} notes · {syllables.length} syllables · {fix(span,1)} s · estimated timing
-          {prepared && prepared.heldGapSeconds > 0.15 && " · " + fix(prepared.heldGapSeconds,1) + " s silent gaps held (not true rests yet)"}
+          {phoneticsReady && phonetics.heldGapSeconds > 0.15 && " · " + fix(phonetics.heldGapSeconds,1) + " s silent gaps held (not true rests yet)"}
         </div>
         <div className="studio-roll" role="img" aria-label={"Estimated melody visualization containing " + score.notes.length + " notes"}>
           <svg viewBox="0 0 800 125" preserveAspectRatio="none">

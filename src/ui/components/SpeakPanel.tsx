@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { skippedLines } from "../skipped.ts";
 import { useStore } from "../store.ts";
 import { KeyboardLauncher } from "./SanskritKeyboard.tsx";
 import { useSanskritTextField } from "../sanskritKeyboardBridge.ts";
-import { speakText, speakPhrases, scriptPhrases, stopSpeaking, onPlan, currentPlan, spokenWordNow, speakingNow } from "../speech.ts";
+import { speakText, speakPhrases, scriptPhrases, stopSpeaking, onPlan, currentPlan, spokenWordNow, speakingNow, ipaToPhrases, transcribe, g2p } from "../speech.ts";
 import { mouthWords } from "../mouthWords.ts";
 import { tokenizeIpa } from "../../wasm/engine.ts";
 import { Menu, Slider } from "./Controls.tsx";
@@ -191,7 +191,18 @@ export function SpeakRight() {
   const speaking = useSpeaking();
   useEffect(() => onPlan((p) => setTrans(p?.transcription ?? "")), []);
   // in IPA mode: the symbols in the box that the voice will not say, updated as the text changes
-  const skipped = useMemo(() => (ipa ? skippedLines(text) : []), [ipa, text]);
+  const [previewText,setPreviewText]=useState<string|null>(null);
+  const [skipped,setSkipped]=useState<ReturnType<typeof skippedLines>>([]);
+  const [phoneticsStatus,setPhoneticsStatus]=useState("Not calculated");
+  const calculatePhonetics=()=>{
+    try{
+      const phrases=ipa?ipaToPhrases(text):/[\u0900-\u097f]/u.test(text)?scriptPhrases(text):g2p.toPhrases(text);
+      setTrans(transcribe(phrases));
+      setSkipped(ipa?skippedLines(text):[]);
+      setPreviewText(text+(ipa?"|IPA":"|text"));
+      setPhoneticsStatus("Preview calculated");
+    }catch(e){setPhoneticsStatus("Calculation failed: "+String(e));}
+  };
 
   const speak = async () => {
     setBusy(true);
@@ -242,10 +253,14 @@ export function SpeakRight() {
         <Chip on={ipa} onClick={() => setIpa(!ipa)}>
           Text is IPA
         </Chip>
+        <button type="button" className="phonetics-calculate" aria-label="Calculate speech phonetics"
+          onClick={calculatePhonetics}>Calculate phonetics</button>
       </ActionBar>
       <Screen className="s-say" label="What to say">
         <div className="say">
-          <div className="say-row"><KeyboardLauncher target="speak" label="अ Compose Sanskrit" /></div>
+          <div className="say-row"><KeyboardLauncher target="speak" label="अ Compose Sanskrit" />
+            <span className="phonetics-state" role="status">{previewText===text+(ipa?"|IPA":"|text")?phoneticsStatus:"Preview out of date · calculation is manual"}</span>
+          </div>
           <div className="say-row">
             <textarea
               value={text}

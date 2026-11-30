@@ -50,6 +50,7 @@ export class Clip {
    * toggled); throws (having let go of everything it took) if the browser can't.
    */
   constructor(source: () => HTMLCanvasElement | null, audio: MediaStream) {
+    if(recording.owner)throw new Error("Another head recording is already active");
     this.type = pickType()!;
     recording.owner = this;
     try {
