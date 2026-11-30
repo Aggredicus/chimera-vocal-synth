@@ -51,8 +51,9 @@ async function silent(page:Page,mode:string):Promise<number>{
   if(stable>=2){
    const latency=await page.evaluate(()=>{
      const input=(window as unknown as {__qaStopInputTime?:number}).__qaStopInputTime;
-     return Math.round(performance.now()-(input??performance.now()));
+     return input===undefined ? -1 : Math.round(performance.now()-input);
    });
+   assert.ok(latency>=0,"Missing actual Stop pointer input timestamp");
    assert.ok(latency<=350,mode+" Stop took "+latency+" ms to silence the post-output signal");
    return latency;
   }
@@ -119,9 +120,10 @@ try{
   }
 
   // Repeated Stop does not re-arm audio; mode switches do not play leftovers.
-  await panic.click();await panic.click();
+  await panic.click();
+  await pressStop(page,panic);
+  await silent(page,"Stop idempotence");
   await page.getByRole("radio",{name:"Speak",exact:true}).click();
-  await silent(page,"Stop idempotence + mode switch");
   await page.waitForTimeout(300);
   assert.ok((await health(page)).peak<.004,"Old voice leaked across mode switch");
 
