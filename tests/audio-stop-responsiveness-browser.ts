@@ -60,6 +60,43 @@ async function silent(page:Page,mode:string):Promise<number>{
  }
  throw Error(mode+" remained audible 480ms after Stop: "+JSON.stringify(await health(page)));
 }
+/** Hold only worklet initialization, not the whole app or the browser clock.
+ * This guarantees that Stop really races an outstanding startup on fast CI hosts.
+ */
+async function holdColdStartup(page:Page):Promise<void>{
+ await page.addInitScript(()=>{
+  const w=window as unknown as {__qaReleaseWorklet:()=>void;__qaWorkletWaiting:boolean};
+  const original=AudioWorklet.prototype.addModule;
+  const gate=new Promise<void>(resolve=>{w.__qaReleaseWorklet=resolve;});
+  AudioWorklet.prototype.addModule=async function(url,options){
+   w.__qaWorkletWaiting=true;
+   await gate;
+   return original.call(this,url,options);
+  };
+ });
+}
+async function waitForColdStartup(page:Page):Promise<void>{
+ await page.waitForFunction(()=>(window as unknown as {__qaWorkletWaiting:boolean}).__qaWorkletWaiting);
+}
+async function finishCancelledStartup(page:Page,label:string):Promise<void>{
+ const before=await health(page);
+ assert.equal(before.halted,true,label+" did not latch Stop during startup");
+ assert.equal(before.running,false,label+" was not a cold-start race");
+ await page.evaluate(()=>(window as unknown as {__qaReleaseWorklet:()=>void}).__qaReleaseWorklet());
+ await page.waitForFunction(()=>(window as unknown as {__chimeraAudioHealth:()=>Health}).__chimeraAudioHealth().running,
+   undefined,{timeout:16000});
+ // Cold initialization is not acoustic stop latency. Measure the 350ms limit
+ // only when a real signal is playing; check this separate cancellation for
+ // sustained silence and an unchanged latch after the worklet actually starts.
+ for(let i=0;i<25;i++){
+  const h=await health(page);
+  assert.equal(h.error,null,label+" worklet error");
+  assert.equal(h.halted,true,label+" stale continuation re-armed output");
+  assert.ok(h.peak<.004 && h.rms<.001,label+" cancelled sound restarted");
+  await page.waitForTimeout(40);
+ }
+ console.log("PASS "+label+" (no delayed sound after initialization)");
+}
 async function play(page:Page,tab:"Play"|"Speak"|"Sing"|"Beatbox"):Promise<void>{
  await page.getByRole("radio",{name:tab,exact:true}).click();
  if(tab==="Play")await page.getByRole("button",{name:"Breathe",exact:true}).click();
@@ -76,6 +113,7 @@ try{
   const page=await browser.newPage({viewport:{width,height:844},isMobile:width===390,hasTouch:width===390});
   const errors:string[]=[];
   page.on("pageerror",e=>errors.push(e.message));
+  await holdColdStartup(page);
   await page.goto("http://127.0.0.1:5318/chimera-vocal-synth/",{waitUntil:"domcontentloaded",timeout:45000});
   await page.getByRole("radiogroup",{name:"Mode"}).waitFor({timeout:20000});
   const panic=page.getByRole("button",{name:"Stop all audio"});
@@ -87,17 +125,29 @@ try{
   await page.getByRole("textbox",{name:/Text to speak in English or Devanagari Sanskrit/})
     .fill("ॐ नमः शिवाय।");
   await page.getByRole("button",{name:"Speak",exact:true}).click();
+  await waitForColdStartup(page);
   const stopDuringStart=page.getByRole("button",{name:"Stop",exact:true}).first();
   await stopDuringStart.waitFor({timeout:1500});
   assert.equal(await stopDuringStart.isEnabled(),true,"Stop disabled while preparing audio");
   await pressStop(page,stopDuringStart);
-  await page.waitForFunction(()=>{
-    const h=(window as unknown as {__chimeraAudioHealth:()=>Health}).__chimeraAudioHealth();
-    return h.running && h.halted;
-  },undefined,{timeout:16000});
-  await silent(page,"Speak pending-start cancellation");
-  await page.waitForTimeout(500);
-  assert.ok((await health(page)).peak<.004,"Cancelled speech restarted after an await");
+  await finishCancelledStartup(page,width+"px Speak pending-start cancellation");
+
+  // Exercise a separate producer that previously bypassed cancellation:
+  // a queued beat pad, stopped or switched away before the worklet exists.
+  for(const cancel of ["global Stop","mode switch"] as const){
+   const cold=await browser.newPage({viewport:{width,height:844},isMobile:width===390,hasTouch:width===390});
+   try{
+    cold.on("pageerror",e=>errors.push(e.message));
+    await holdColdStartup(cold);
+    await cold.goto("http://127.0.0.1:5318/chimera-vocal-synth/",{waitUntil:"domcontentloaded",timeout:45000});
+    await cold.getByRole("radio",{name:"Beatbox",exact:true}).click();
+    await cold.locator(".pads .pad").first().click();
+    await waitForColdStartup(cold);
+    if(cancel==="global Stop")await cold.getByRole("button",{name:"Stop all audio"}).click();
+    else await cold.getByRole("radio",{name:"Speak",exact:true}).click();
+    await finishCancelledStartup(cold,width+"px Beatbox pad / "+cancel);
+   }finally{await cold.close();}
+  }
 
   const times:number[]=[];
   for(let round=0;round<2;round++){
