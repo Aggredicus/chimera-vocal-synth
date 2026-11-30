@@ -15,6 +15,7 @@ import { SpeakRight, speechInfo, speechSlots, speechWords } from "./components/S
 import { BeatboxRight, BeatOverlay, beatInfo, beatSlots } from "./components/BeatboxPanel.tsx";
 import { SingRight, singInfo, singWords } from "./components/SingPanel.tsx";
 import { SanskritKeyboard } from "./components/SanskritKeyboard.tsx";
+import { GlobalRecorder } from "./components/GlobalRecorder.tsx";
 import type { Mode } from "./store.ts";
 import type { BodyName } from "../worklet/protocol.ts";
 import { BodyPad } from "./components/BodyPad.tsx";
@@ -65,6 +66,7 @@ function TopBar() {
         ]}
       />
       <div className="topbar-right">
+        <GlobalRecorder />
         <label className="volume">
           <span>Volume</span>
           <input type="range" min={0} max={1} step={0.01} value={volume} onChange={(e) => setVolume(Number(e.target.value))} style={{ "--pos": `${volume * 100}%` } as React.CSSProperties} />
