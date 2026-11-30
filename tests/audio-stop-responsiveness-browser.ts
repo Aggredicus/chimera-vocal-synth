@@ -27,9 +27,19 @@ async function hear(page:Page,mode:string):Promise<number>{
  }
  throw Error("Silent: "+mode+" (max post-output peak "+max.toFixed(5)+")");
 }
+/** Record the true browser pointer event, not Playwright's click-return time.
+ * This includes the React event dispatch and native audio ramp in the latency.
+ */
+async function pressStop(page:Page,button:ReturnType<Page["getByRole"]>):Promise<void>{
+ await page.evaluate(()=>{
+  document.addEventListener("pointerdown",()=>{
+   (window as unknown as {__qaStopInputTime?:number}).__qaStopInputTime=performance.now();
+  },{once:true,capture:true});
+ });
+ await button.click();
+}
 /** Allow analyser's ~43 ms frame to drain; fail if Stop is a cosmetic toggle. */
 async function silent(page:Page,mode:string):Promise<number>{
- const started=Date.now();
  let stable=0;
  for(let i=0;i<24;i++){
   await page.waitForTimeout(20);
@@ -39,7 +49,10 @@ async function silent(page:Page,mode:string):Promise<number>{
   if(h.peak<.004 && h.rms<.001)stable++;
   else stable=0;
   if(stable>=2){
-   const latency=Date.now()-started;
+   const latency=await page.evaluate(()=>{
+     const input=(window as unknown as {__qaStopInputTime?:number}).__qaStopInputTime;
+     return Math.round(performance.now()-(input??performance.now()));
+   });
    assert.ok(latency<=350,mode+" Stop took "+latency+" ms to silence the post-output signal");
    return latency;
   }
@@ -76,7 +89,7 @@ try{
   const stopDuringStart=page.getByRole("button",{name:"Stop",exact:true}).first();
   await stopDuringStart.waitFor({timeout:1500});
   assert.equal(await stopDuringStart.isEnabled(),true,"Stop disabled while preparing audio");
-  await stopDuringStart.click();
+  await pressStop(page,stopDuringStart);
   await page.waitForFunction(()=>{
     const h=(window as unknown as {__chimeraAudioHealth:()=>Health}).__chimeraAudioHealth();
     return h.running && h.halted;
@@ -93,9 +106,9 @@ try{
     // Stop via that mode's own stop control, then via the permanent Stop button
     // on the second round. Both routes must silence the *actual audio*.
     if(round===0){
-     await page.getByRole("button",{name:"Stop",exact:true}).first().click();
+     await pressStop(page,page.getByRole("button",{name:"Stop",exact:true}).first());
     }else{
-     await panic.click();
+     await pressStop(page,panic);
     }
     const ms=await silent(page,tab+" round "+round);
     times.push(ms);
