@@ -2600,3 +2600,28 @@ input[type="range"]::-moz-range-thumb {
  .topbar-right .volume{max-width:100%;min-width:0}
  .global-recorder{max-width:100%;flex:0 1 auto}
 }
+
+/* Emergency sound Stop: distinct from "Stop recording", available from every mode.
+ * A real stop silences the shared speaker/recorder output and clears queued voices. */
+.audio-stop-all {
+  background:#3c222a;
+  color:#ffe6e6;
+  border:1px solid #b66a77;
+  border-radius:6px;
+  font:inherit;
+  font-weight:750;
+  font-size:11px;
+  padding:7px 10px;
+  min-height:34px;
+  white-space:nowrap;
+  cursor:pointer;
+}
+.audio-stop-all:hover,.audio-stop-all:focus-visible {
+  background:#66303b;
+  outline:2px solid #ffbfba;
+  outline-offset:1px;
+}
+.audio-stop-all:active {background:#71313b;transform:translateY(1px)}
+@media(max-width:640px) {
+  .audio-stop-all{min-height:32px;font-size:10px;padding:5px 8px}
+}
