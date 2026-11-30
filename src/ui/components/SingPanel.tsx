@@ -213,9 +213,9 @@ function SingActions() {
       .finally(() => request.current === n && setPending(false));
   };
   const stop = () => {
-    request.current++; // the song getting ready, if any, no longer counts
+    request.current++; // song preparations must never play after Stop
     setPending(false);
-    stopSinging(); // its run's onStop drops the clip
+    useStore.getState().stopAll(); // stop score, gate, beat and final audio output
     drop();
   };
   useEffect(() => () => void (clip && URL.revokeObjectURL(clip.url)), [clip]);
