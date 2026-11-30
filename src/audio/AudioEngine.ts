@@ -63,13 +63,13 @@ export class AudioEngine {
 
   audioHealth(): { running: boolean; error: string | null; load: number; rms: number; peak: number;
     context: string; worklet: boolean; sampleRate: number; micFX: boolean; telemetryAgeMs: number | null;
-    lastError: string | null; restarts: number } {
+    lastError: string | null; restarts: number; halted: boolean; stopVersion: number } {
     const a = this.analyserFast;
     const info = {
       running: this.running, error: this.error, load: this.load, context: this.ctx?.state ?? "not started",
       worklet: !!this.node, sampleRate: this.sampleRate, micFX: this.micOn,
       telemetryAgeMs: this.latestAt ? Math.max(0, Math.round(performance.now() - this.latestAt)) : null,
-      lastError: this.lastError, restarts: this.restartCount,
+      lastError: this.lastError, restarts: this.restartCount, halted: this.halted, stopVersion: this.stopSerial,
     };
     if (!a) return { ...info, rms: 0, peak: 0 };
     const b = new Float32Array(a.fftSize);
