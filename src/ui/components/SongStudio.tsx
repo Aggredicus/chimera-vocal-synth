@@ -92,7 +92,7 @@ export function SongStudio() {
 
   const stop = () => {
     request.current++; take.current++;
-    stopSinging();
+    useStore.getState().stopAll();
     recordingRef.current?.cancel();
     recordingRef.current = null;
     setPending(false); setRecording(false);
