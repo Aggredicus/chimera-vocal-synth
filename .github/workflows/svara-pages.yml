@@ -1,7 +1,9 @@
 name: Build and publish CHIMERA-based Svara
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom, refactor/remove-bestiary-completely, fix/android-speak-beatbox-audio-retry, feat/compact-keyboard-after-bestiary-removal]
+    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom, refactor/remove-bestiary-completely, fix/android-speak-beatbox-audio-retry, feat/compact-keyboard-after-bestiary-removal, fix/keyboard-phonetics-record-play-stability]
     paths:
       - "crates/**"
       - "src/**"
