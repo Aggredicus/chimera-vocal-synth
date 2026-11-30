@@ -2591,3 +2591,12 @@ input[type="range"]::-moz-range-thumb {
  .global-recorder button,.global-recorder a{font-size:10px;padding:5px 7px}
  .global-recorder-status{max-width:150px}
 }
+
+/* Keep the cross-mode recorder accessible without forcing sideways scrolling
+ * when Android wraps Volume, Audio status, and recording onto separate rows. */
+.topbar-right {flex-wrap:wrap;max-width:100%;min-width:0}
+@media(max-width:620px){
+ .topbar-right{gap:5px 9px;width:100%}
+ .topbar-right .volume{max-width:100%;min-width:0}
+ .global-recorder{max-width:100%;flex:0 1 auto}
+}
