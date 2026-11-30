@@ -210,10 +210,14 @@ export const useStore = create<State>((set, get) => ({
     get().setBeatTempo({ bpm: p.bpm, swing: p.swing });
   },
   beatHit: (id) => {
+    const generation = engine.stopVersion;
     void get()
       .start()
       .then(() => {
-        if (get().started) engine.beatHit(id, id === "m" ? get().bassNote : undefined);
+        // A pad queued during cold startup must not unmute the engine after
+        // global Stop or a mode switch. Only a fresh press can re-arm it.
+        if (get().started && get().mode === "beatbox" && generation === engine.stopVersion)
+          engine.beatHit(id, id === "m" ? get().bassNote : undefined);
       });
   },
   setMic: (on) => {
