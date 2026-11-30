@@ -371,10 +371,8 @@ export async function playPerformance(score: PerformanceScore, body: BodyMix,
   const token = demoToken;
   await ready?.();
   if (token !== demoToken) return false;
-  // Native Devanagari Sanskrit works without a network dictionary. Latin G2P can load lazily.
-  if (!/[\u0900-\u097f]/u.test(score.lyrics)) {
-    try { await g2p.load(); } catch { /* CHIMERA spelling rules remain available */ }
-  }
+  // Never block a user-requested physical performance on an optional
+  // English dictionary download. CHIMERA's bundled G2P handles text offline.
   if (token !== demoToken) return false;
   const st = useSing.getState();
   const syls = lyricsToSyllables(score.lyrics);
