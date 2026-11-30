@@ -3,7 +3,7 @@ import { skippedLines } from "../skipped.ts";
 import { useStore } from "../store.ts";
 import { KeyboardLauncher } from "./SanskritKeyboard.tsx";
 import { useSanskritTextField } from "../sanskritKeyboardBridge.ts";
-import { speakText, speakPhrases, scriptPhrases, stopSpeaking, onPlan, currentPlan, spokenWordNow, speakingNow, ipaToPhrases, transcribe, g2p } from "../speech.ts";
+import { speakText, speakPhrases, scriptPhrases, onPlan, currentPlan, spokenWordNow, speakingNow, ipaToPhrases, transcribe, g2p } from "../speech.ts";
 import { mouthWords } from "../mouthWords.ts";
 import { tokenizeIpa } from "../../wasm/engine.ts";
 import { Menu, Slider } from "./Controls.tsx";
