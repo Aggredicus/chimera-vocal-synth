@@ -21,7 +21,7 @@ export class AudioEngine {
   /** long time-domain window for the waveform scope */
   analyserScope: AnalyserNode | null = null;
   private master: GainNode | null = null;
-  /** Final 5-ms stop fader, shared by speakers, analyzers and recorded audio. */
+  /** Final 4-ms time-constant stop fader, shared by speakers, analysers and recorded audio. */
   private stopGain: GainNode | null = null;
   private halted = false;
   private stopSerial = 0;
