@@ -2568,3 +2568,26 @@ input[type="range"]::-moz-range-thumb {
 .s-studio .song-studio { display:block; height:auto; min-height:0; }
 .s-studio .studio-inside { position:relative; z-index:1; }
 .s-studio .studio-toolbar { position:relative; z-index:1; }
+
+/* On-demand phonetics should not consume CPU whenever a thumb key is pressed. */
+.phonetics-action-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.phonetics-calculate {background:#1a4b52;border:1px solid #75a69d;border-radius:6px;color:#defcf3;
+ font:inherit;font-size:11px;padding:6px 9px;min-height:30px;cursor:pointer}
+.phonetics-calculate:hover,.phonetics-calculate:focus-visible{background:#287567;outline-color:#ddffba}
+.phonetics-action-row span,.phonetics-state {font-size:10px;color:#a1cdca;overflow-wrap:anywhere}
+.global-recorder {display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0;max-width:245px;position:relative}
+.global-recorder button,.global-recorder a {
+ font:inherit;font-size:10px;font-weight:750;padding:7px 9px;border:1px solid #587e84;
+ border-radius:5px;color:#e8fff7;white-space:nowrap;cursor:pointer;text-decoration:none}
+.global-recorder-start {background:#2a4b50}
+.global-recorder-stop {background:#55343f;border-color:#d58992!important;color:#fff0ec!important}
+.global-recorder button:disabled {opacity:.6;cursor:wait}
+.global-recorder-save {background:#235e56}
+.global-recorder-status {font-size:9px;color:#b6d7d0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ max-width:210px;display:block}
+.global-recorder-unavailable {font-size:10px;color:#b8bdc2}
+@media(max-width:640px) {
+ .global-recorder {max-width:170px}
+ .global-recorder button,.global-recorder a{font-size:10px;padding:5px 7px}
+ .global-recorder-status{max-width:150px}
+}
