@@ -1,7 +1,7 @@
 name: Build and publish CHIMERA-based Svara
 on:
   push:
-    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom, refactor/remove-bestiary-completely, fix/android-speak-beatbox-audio-retry, feat/compact-keyboard-after-bestiary-removal]
+    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom, refactor/remove-bestiary-completely, fix/android-speak-beatbox-audio-retry, feat/compact-keyboard-after-bestiary-removal, fix/keyboard-phonetics-record-play-stability]
     paths:
       - "crates/**"
       - "src/**"
@@ -62,6 +62,8 @@ jobs:
         run: bun tests/sanskrit-offline-audio-browser.ts
       - name: Verify compact Sanskrit thumb keyboard on mobile and desktop
         run: bun tests/sanskrit-keyboard-browser.ts
+      - name: Verify manual phonetics, animated glyph chooser, universal recording, cold Play audio
+        run: bun tests/keyboard-record-phonetics-browser.ts
       - name: Upload versioned site artifact
         uses: actions/upload-artifact@v4
         with:
