@@ -12,8 +12,21 @@ try {
   await page.goto("http://127.0.0.1:5318/chimera-vocal-synth/",{waitUntil:"domcontentloaded",timeout:45000});
   const mode=page.getByRole("radiogroup",{name:"Mode"});
   await mode.waitFor({timeout:20000});
-  // Cold-start Play, rather than relying on Sing having started the engine first.
+  // Cold-start Play from a held piano note, without first starting a Sing tune.
   await page.getByRole("radio",{name:"Play"}).click();
+  const note=page.getByRole("button",{name:/Note \d+/}).first();
+  await note.scrollIntoViewIfNeeded();
+  const box=await note.boundingBox(); assert.ok(box,"Play keys missing");
+  await page.mouse.move(box!.x+box!.width/2,box!.y+box!.height/2);
+  await page.mouse.down();
+  let notePeak=0;
+  for(let i=0;i<22;i++){
+    await page.waitForTimeout(65);
+    const h=await page.evaluate(()=>(window as unknown as {__chimeraAudioHealth:()=>Health}).__chimeraAudioHealth());
+    notePeak=Math.max(notePeak,h.peak);
+  }
+  await page.mouse.up();
+  assert.ok(notePeak>.004,"First held Play note silent, peak="+notePeak);
   await page.getByRole("button",{name:"Breathe",exact:true}).click();
   let peak=0;
   for(let i=0;i<32;i++){
@@ -89,7 +102,7 @@ try {
   assert.deepEqual(errors,[],"Browser exceptions");
   const bounds=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth}));
   assert.ok(bounds.scroll<=bounds.viewport+7,"Unexpected horizontal overflow "+JSON.stringify(bounds));
-  console.log("PASS "+width+"px cold Play peak "+peak.toFixed(3)+", record across tabs, centered keys, live modal and manual phonetics");
+  console.log("PASS "+width+"px cold Play note peak "+notePeak.toFixed(3)+" breath "+peak.toFixed(3)+", record across tabs, centered keys, live modal and manual phonetics");
   await page.close();
  }
 }finally{await browser.close();}
