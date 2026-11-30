@@ -237,6 +237,9 @@ function glide(midi: number, text: string): void {
 export function singNoteOn(midi: number, velocity: number, body: BodyMix): void {
   stopDemo();
   keys = keys.filter((k) => k !== midi).concat(midi);
+  // A played note explicitly requests sound: calculate the current draft once
+  // on demand, not on every letter typed. Subsequent notes reuse the result.
+  if(!useSing.getState().phoneticsReady)useSing.getState().calculatePhonetics();
   const st = useSing.getState();
   const syls = st.syllables.length ? st.syllables : [AH];
   const i = st.cursor % syls.length;
