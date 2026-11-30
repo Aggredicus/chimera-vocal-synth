@@ -43,6 +43,7 @@ function TopBar() {
   const startAudio = useStore((s) => s.start);
   const startError = useStore((s) => s.startError);
   const starting = useStore((s) => s.starting);
+  const stopAll = useStore((s) => s.stopAll);
   useEffect(() => {
     const id = setInterval(() => setHealth(engine.audioHealth()), 500);
     return () => clearInterval(id);
@@ -66,6 +67,10 @@ function TopBar() {
         ]}
       />
       <div className="topbar-right">
+        <button className="audio-stop-all" type="button" aria-label="Stop all audio"
+          onClick={stopAll} title="Silence the physical voice, beat, breath and song immediately">
+          ■ Stop audio
+        </button>
         <GlobalRecorder />
         <label className="volume">
           <span>Volume</span>
