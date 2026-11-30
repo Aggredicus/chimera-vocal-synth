@@ -3,7 +3,7 @@
  * editable note/syllable score, and live physical-voice performance + head video.
  * Never claims to infer words or separate a choir from a mixed recording.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { engine } from "../../audio/AudioEngine.ts";
 import { canRecord, Clip } from "../../song/record.ts";
 import { alignEstimatedNotes, blankScore, midiLabel, toChimeraNotes, updateNote, validateScore,
