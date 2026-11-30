@@ -159,6 +159,9 @@ export const useStore = create<State>((set, get) => ({
     updateGate(get());
   },
   stopAll: () => {
+    // Silence the physical output FIRST. MIDI, singing-roll cleanup and recorder
+    // finalization must never delay the listener's Stop feedback.
+    engine.hardStop();
     session++; // pending note starts cannot revive the old sound
     pressOf.clear();
     stopSpeaking();
@@ -167,7 +170,6 @@ export const useStore = create<State>((set, get) => ({
       hold:false, heldNotes:[],
       beat:{...s.beat,playing:false},
     }));
-    engine.hardStop();
   },
   beat: { steps: parseBeat(FIRST_BEAT.text), bpm: FIRST_BEAT.bpm, swing: FIRST_BEAT.swing, playing: false, preset: FIRST_BEAT.name },
   mic: true,
