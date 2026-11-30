@@ -11,7 +11,7 @@ import { alignEstimatedNotes, blankScore, midiLabel, toChimeraNotes, updateNote,
 import type { PitchEvent, PitchResponse } from "../../song/pitch.worker.ts";
 import { lyricsToSyllables } from "../../wasm/engine.ts";
 import { useStore } from "../store.ts";
-import { playPerformance, stopSinging, useSing } from "../singing.ts";
+import { playPerformance, useSing } from "../singing.ts";
 import { Chip } from "./Screen.tsx";
 import { KeyboardLauncher } from "./SanskritKeyboard.tsx";
 import { useSanskritTextField } from "../sanskritKeyboardBridge.ts";
@@ -92,7 +92,7 @@ export function SongStudio() {
 
   const stop = () => {
     request.current++; take.current++;
-    stopSinging();
+    useStore.getState().stopAll();
     recordingRef.current?.cancel();
     recordingRef.current = null;
     setPending(false); setRecording(false);

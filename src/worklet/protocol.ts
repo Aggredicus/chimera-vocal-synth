@@ -22,6 +22,8 @@ export type ToWorklet =
   /** gestures planned on the main thread with times relative to "now" (the worklet adds its clock) */
   | { type: "schedule"; gestures: Gesture[]; segments: PlannedSegment[]; end: number; id: number; replace: boolean; lead?: number }
   | { type: "stopSpeech" }
+  /** atomic score + breath + beat stop; the main-thread final gain also mutes */
+  | { type: "stopAll" }
   /** beatbox sequencer: any subset of its state */
   | { type: "beat"; steps?: (BeatStep | null)[]; bpm?: number; swing?: number; playing?: boolean }
   /** end the open-ended gestures with this tag now (a sung note released) */

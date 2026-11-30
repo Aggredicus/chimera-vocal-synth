@@ -122,6 +122,13 @@ class ChimeraProcessor extends AudioWorkletProcessor {
       case "stopSpeech":
         x.engine_stop_speech(h);
         break;
+      case "stopAll":
+        // All three native sound producers must stop. Score cancellation alone
+        // does not stop a sustained breath or beat scheduler.
+        x.engine_set_beat(h, 0, 0, NaN, NaN, 0);
+        x.engine_stop_speech(h);
+        x.engine_set_gate(h, 0);
+        break;
       case "release":
         x.engine_release(h, m.tag);
         break;

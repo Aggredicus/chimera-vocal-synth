@@ -44,6 +44,8 @@ interface State {
   view: ViewOptions;
   mode: Mode;
   setMode: (m: Mode) => void;
+  /** One responsive STOP for all voice modes: cancels queues and mutes output. */
+  stopAll: () => void;
   beat: BeatState;
   /** close-mic sound (proximity bass + compression) in beatbox mode */
   mic: boolean;
@@ -123,6 +125,10 @@ export const useStore = create<State>((set, get) => ({
     const prev = get().mode;
     if (prev === m) return;
     session++;
+    pressOf.clear();
+    // Switching voices must not let the prior airway/beat tail ring under the
+    // next tab. New explicit sound events re-arm the output.
+    engine.hardStop();
     // notes held across the switch would keep breathing into the other voice
     set({ mode: m, heldNotes: [], hold: false });
     if (prev === "play" && !get().source.voiced) {
@@ -151,6 +157,19 @@ export const useStore = create<State>((set, get) => ({
       engine.setMic(get().mic);
     }
     updateGate(get());
+  },
+  stopAll: () => {
+    // Silence the physical output FIRST. MIDI, singing-roll cleanup and recorder
+    // finalization must never delay the listener's Stop feedback.
+    engine.hardStop();
+    session++; // pending note starts cannot revive the old sound
+    pressOf.clear();
+    stopSpeaking();
+    stopSinging();
+    set((s)=>({
+      hold:false, heldNotes:[],
+      beat:{...s.beat,playing:false},
+    }));
   },
   beat: { steps: parseBeat(FIRST_BEAT.text), bpm: FIRST_BEAT.bpm, swing: FIRST_BEAT.swing, playing: false, preset: FIRST_BEAT.name },
   mic: true,
@@ -191,10 +210,14 @@ export const useStore = create<State>((set, get) => ({
     get().setBeatTempo({ bpm: p.bpm, swing: p.swing });
   },
   beatHit: (id) => {
+    const generation = engine.stopVersion;
     void get()
       .start()
       .then(() => {
-        if (get().started) engine.beatHit(id, id === "m" ? get().bassNote : undefined);
+        // A pad queued during cold startup must not unmute the engine after
+        // global Stop or a mode switch. Only a fresh press can re-arm it.
+        if (get().started && get().mode === "beatbox" && generation === engine.stopVersion)
+          engine.beatHit(id, id === "m" ? get().bassNote : undefined);
       });
   },
   setMic: (on) => {
@@ -256,7 +279,7 @@ export const useStore = create<State>((set, get) => ({
     updateGate(get());
   },
   toggleBreath: async () => {
-    if (get().hold) return get().setHold(false);
+    if (get().hold) return get().stopAll();
     // on at once, so a second press while the audio starts turns it off again; switching tabs
     // meanwhile clears it as any switch does (setMode)
     get().setHold(true);

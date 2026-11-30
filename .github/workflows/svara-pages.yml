@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom, refactor/remove-bestiary-completely, fix/android-speak-beatbox-audio-retry, feat/compact-keyboard-after-bestiary-removal, fix/keyboard-phonetics-record-play-stability]
+    branches: [main, feat/sanskrit-vocal-foundation, feat/song-to-performance-studio, fix/audio-session-stability-and-headroom, refactor/remove-bestiary-completely, fix/android-speak-beatbox-audio-retry, feat/compact-keyboard-after-bestiary-removal, fix/keyboard-phonetics-record-play-stability, fix/instant-audio-stop-and-response-qa]
     paths:
       - "crates/**"
       - "src/**"
@@ -12,13 +12,17 @@ on:
       - "index.html"
       - "vite.config.ts"
       - "bun.lock"
+      - "package.json"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "tsconfig.json"
       - ".github/workflows/svara-pages.yml"
   workflow_dispatch:
 
+# PR builds do not need deployment credentials. Only the main-branch
+# deployment job receives Pages and OIDC write access.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   build:
@@ -34,6 +38,8 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Fetch pinned dependencies
         run: bun install --frozen-lockfile
+      - name: Run native Rust airway workspace tests
+        run: cargo test --workspace
       - name: Build Rust airway engine for AudioWorklet
         run: bun run wasm
       - name: TypeScript validation
@@ -66,6 +72,8 @@ jobs:
         run: bun tests/sanskrit-keyboard-browser.ts
       - name: Verify manual phonetics, animated glyph chooser, universal recording, cold Play audio
         run: bun tests/keyboard-record-phonetics-browser.ts
+      - name: Time actual output silence after Stop in every mode
+        run: bun tests/audio-stop-responsiveness-browser.ts
       - name: Upload versioned site artifact
         uses: actions/upload-artifact@v4
         with:
@@ -80,6 +88,10 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     needs: build
     runs-on: ubuntu-latest
     environment:

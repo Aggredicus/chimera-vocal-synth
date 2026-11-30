@@ -21,6 +21,12 @@ export class AudioEngine {
   /** long time-domain window for the waveform scope */
   analyserScope: AnalyserNode | null = null;
   private master: GainNode | null = null;
+  /** Final 4-ms time-constant stop fader, shared by speakers, analysers and recorded audio. */
+  private stopGain: GainNode | null = null;
+  private halted = false;
+  private stopSerial = 0;
+  /** Async preparations must check this before scheduling after an awaited start. */
+  get stopVersion(): number { return this.stopSerial; }
   private safety: DynamicsCompressorNode | null = null;
   private initializing: Promise<void> | null = null;
   /** "close mic" chain: proximity bass, presence, compression (beatboxers cup the mic) */
@@ -57,13 +63,13 @@ export class AudioEngine {
 
   audioHealth(): { running: boolean; error: string | null; load: number; rms: number; peak: number;
     context: string; worklet: boolean; sampleRate: number; micFX: boolean; telemetryAgeMs: number | null;
-    lastError: string | null; restarts: number } {
+    lastError: string | null; restarts: number; halted: boolean; stopVersion: number } {
     const a = this.analyserFast;
     const info = {
       running: this.running, error: this.error, load: this.load, context: this.ctx?.state ?? "not started",
       worklet: !!this.node, sampleRate: this.sampleRate, micFX: this.micOn,
       telemetryAgeMs: this.latestAt ? Math.max(0, Math.round(performance.now() - this.latestAt)) : null,
-      lastError: this.lastError, restarts: this.restartCount,
+      lastError: this.lastError, restarts: this.restartCount, halted: this.halted, stopVersion: this.stopSerial,
     };
     if (!a) return { ...info, rms: 0, peak: 0 };
     const b = new Float32Array(a.fftSize);
@@ -86,7 +92,7 @@ export class AudioEngine {
     if (!this.ctx || !this.master) return null;
     if (!this.tap) {
       this.tap = this.ctx.createMediaStreamDestination();
-      this.master.connect(this.tap);
+      this.stopGain?.connect(this.tap);
     }
     return this.tap.stream;
   }
@@ -135,9 +141,9 @@ export class AudioEngine {
       this.signalReset();
       this.restartCount++;
       const old = this.ctx;
-      try { this.node?.disconnect(); this.master?.disconnect(); this.micIn?.disconnect(); this.safety?.disconnect(); }
+      try { this.node?.disconnect(); this.master?.disconnect(); this.stopGain?.disconnect(); this.micIn?.disconnect(); this.safety?.disconnect(); }
       catch { /* stale/disconnected nodes */ }
-      this.node = null; this.ctx = null; this.master = null; this.safety = null; this.micIn = null;
+      this.node = null; this.ctx = null; this.master = null; this.stopGain = null; this.safety = null; this.micIn = null;
       this.tap = null; this.analyser = null; this.analyserFast = null; this.analyserScope = null;
       this.latest = null; this.lastPlan = null; this.load = 0;
       // Preserve the next user tap's transient activation: waiting for old.close()
@@ -172,6 +178,9 @@ export class AudioEngine {
     // Separate user volume (master) from fixed internal headroom/peak safety.
     master.gain.value = 0.8;
     this.master = master;
+    const stopGain = ctx.createGain();
+    stopGain.gain.value = this.halted ? 0 : 1;
+    this.stopGain = stopGain;
     const safety = ctx.createDynamicsCompressor();
     safety.threshold.value = -16;
     safety.knee.value = 6;
@@ -215,10 +224,13 @@ export class AudioEngine {
     shelf.connect(presence).connect(comp).connect(makeup).connect(safety);
     this.micIn = shelf;
     node.connect(this.micOn ? shelf : safety);
-    master.connect(ctx.destination);
-    master.connect(analyser);
-    master.connect(fast);
-    master.connect(scope);
+    // Place the hard-stop fader after master volume, before BOTH speaker and
+    // recording/analyser taps. Muting only the speaker can leave a video recording noisy.
+    master.connect(stopGain);
+    stopGain.connect(ctx.destination);
+    stopGain.connect(analyser);
+    stopGain.connect(fast);
+    stopGain.connect(scope);
     node.onprocessorerror = () => {
       if (this.node !== node) return;
       this.error = "The audio processor stopped; restart a voice to recover";
@@ -279,12 +291,44 @@ export class AudioEngine {
   /** Send a gestural plan (times relative to now). Returns the request id. */
   schedule(plan: { gestures: import("../wasm/types.ts").Gesture[]; segments: import("../wasm/types.ts").PlannedSegment[]; end: number }, replace = true): number {
     const id = ++this.speakId;
+    if (plan.gestures.length) this.resumeSound();
     this.send({ type: "schedule", gestures: plan.gestures, segments: plan.segments, end: plan.end, id, replace });
     return id;
   }
 
   stopSpeech(): void {
     this.send({ type: "stopSpeech" });
+  }
+
+  /**
+   * Invalidate every sound producer and silence the actual post-DSP signal in a
+   * few milliseconds. Canceling a score alone cannot stop a sustained gate,
+   * resonating airway, or queued beat. Safe to call before audio has started.
+   */
+  hardStop(): void {
+    this.stopSerial++;
+    this.halted = true;
+    this.lastPlan = null;
+    const ctx = this.ctx, fader = this.stopGain;
+    if (ctx && fader) {
+      const t = ctx.currentTime;
+      fader.gain.cancelScheduledValues(t);
+      fader.gain.setTargetAtTime(0, t, 0.004);
+    }
+    // This message reaches the worklet as a single atomic stop for beat, score
+    // and breath; the output fader protects against any queued tail.
+    this.send({ type: "stopAll" });
+  }
+
+  /** Only a real new sound event unmutes; mode changes or Stop never do. */
+  private resumeSound(): void {
+    if (!this.halted) return;
+    this.halted = false;
+    const ctx = this.ctx, fader = this.stopGain;
+    if (!ctx || !fader) return;
+    const t = ctx.currentTime;
+    fader.gain.cancelScheduledValues(t);
+    fader.gain.setTargetAtTime(1, t, 0.008);
   }
 
   /** The output's RMS over the fast analyser's window (~40 ms); 0 before start(). */
@@ -332,6 +376,7 @@ export class AudioEngine {
   }
 
   setBeat(m: { steps?: import("../wasm/types.ts").BeatStep[] | (import("../wasm/types.ts").BeatStep | null)[]; bpm?: number; swing?: number; playing?: boolean }): void {
+    if (m.playing === true) this.resumeSound();
     this.send({ type: "beat", ...m });
   }
 
@@ -342,10 +387,12 @@ export class AudioEngine {
 
   /** Gestures planned on the main thread, times relative to arrival + lead (live playing). */
   scheduleGestures(gestures: import("../wasm/types.ts").Gesture[], lead = 0.006): void {
+    if (gestures.length) this.resumeSound();
     this.send({ type: "schedule", gestures, segments: [], end: 0, id: ++this.speakId, replace: false, lead });
   }
 
   beatHit(id: string, note?: number, accent?: number): void {
+    this.resumeSound();
     this.send({ type: "beatHit", id, note, accent });
   }
 
@@ -358,6 +405,7 @@ export class AudioEngine {
   }
 
   gate(level: number): void {
+    if (level > 0) this.resumeSound();
     this.send({ type: "gate", level });
   }
 

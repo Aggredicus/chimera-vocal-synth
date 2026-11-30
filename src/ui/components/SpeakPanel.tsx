@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { skippedLines } from "../skipped.ts";
 import { useStore } from "../store.ts";
 import { KeyboardLauncher } from "./SanskritKeyboard.tsx";
 import { useSanskritTextField } from "../sanskritKeyboardBridge.ts";
-import { speakText, speakPhrases, scriptPhrases, stopSpeaking, onPlan, currentPlan, spokenWordNow, speakingNow, ipaToPhrases, transcribe, g2p } from "../speech.ts";
+import { speakText, speakPhrases, scriptPhrases, onPlan, currentPlan, spokenWordNow, speakingNow, ipaToPhrases, transcribe, g2p } from "../speech.ts";
 import { mouthWords } from "../mouthWords.ts";
 import { tokenizeIpa } from "../../wasm/engine.ts";
 import { Menu, Slider } from "./Controls.tsx";
@@ -179,6 +179,8 @@ export function SpeakRight() {
   const body = useStore((s) => s.body);
   const f0 = useStore((s) => s.source.f0);
   const start = useStore((s) => s.start);
+  const stopAll = useStore((s) => s.stopAll);
+  const request = useRef(0);
   const [text, setText] = useState(EXAMPLES[0]);
   const keyboardField = useSanskritTextField("speak",text,setText);
   const [ipa, setIpa] = useState(false);
@@ -205,24 +207,31 @@ export function SpeakRight() {
   };
 
   const speak = async () => {
+    const run = ++request.current, stopVersion = engine.stopVersion;
     setBusy(true);
     try {
       await start();
-      // the audio didn't start (the error shows on the bar): speaking would only light Stop
+      // A user may press Stop while WASM is still loading or when returning from
+      // a backgrounded tab; never schedule that cancelled voice afterwards.
+      if (run !== request.current || stopVersion !== engine.stopVersion) return;
       if (!useStore.getState().started || useStore.getState().mode !== "speak") return;
       await speakText(text, { ipa, body, rate, f0 });
     } finally {
-      setBusy(false);
+      if (run === request.current) setBusy(false);
     }
   };
   const pad = async (c: string) => {
+    const stopVersion = engine.stopVersion;
     await start();
+    if (stopVersion !== engine.stopVersion) return;
     if (!useStore.getState().started || useStore.getState().mode !== "speak") return;
     speakPhrases([{ segments: tokenizeIpa(`ˈ${vowel}${c}${vowel}`), intonation: "flat" }], { body, rate, f0 });
   };
 
   const playSanskrit = async (text: string) => {
+    const stopVersion = engine.stopVersion;
     await start();
+    if (stopVersion !== engine.stopVersion) return;
     if (!useStore.getState().started || useStore.getState().mode !== "speak") return;
     const phrases = scriptPhrases(text);
     if (phrases.length) speakPhrases(phrases, { body, rate, f0 });
@@ -231,7 +240,13 @@ export function SpeakRight() {
     const marker = SANSKRIT_VOWELS.find(([v]) => v === sanskritVowel)?.[1] ?? "";
     void playSanskrit(letter + marker);
   };
-    const press = () => (speaking ? stopSpeaking() : void speak());
+  const press = () => {
+    if (speaking || busy) {
+      request.current++;
+      setBusy(false);
+      stopAll();
+    } else void speak();
+  };
 
   return (
     <div className="right right-speak">

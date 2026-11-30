@@ -143,7 +143,7 @@ function BeatActions() {
   const loadPreset = useStore((s) => s.loadBeatPreset);
   const mic = useStore((s) => s.mic);
   const setMic = useStore((s) => s.setMic);
-  const press = () => setPlaying(!playing);
+  const press = () => playing ? useStore.getState().stopAll() : setPlaying(true);
   return (
     <ActionBar label="Beat" onSpace={press}>
       <PrimaryButton label="Play beat" playing={playing} onClick={press} />
