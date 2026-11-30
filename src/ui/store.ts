@@ -270,14 +270,23 @@ export const useStore = create<State>((set, get) => ({
     const s = get();
     const press = ++pressSerial;
     pressOf.set(midi, press);
-    // Sing sends one-shot note events after asynchronous audio initialization.
-    if (!s.started && s.mode === "sing") {
+    // Play and Beatbox keys also need a live AudioContext. Previously only Sing
+    // started audio on its first note; Play could quietly discard note/gate commands
+    // after a mode switch or browser background/AudioWorklet recovery.
+    if (!s.started || !engine.running) {
       const sess = session;
       void s.start().then(() => {
         const t = get();
-        if (t.started && session === sess && pressOf.get(midi) === press) t.noteOn(midi, velocity);
+        if (!t.started || session !== sess || pressOf.get(midi) !== press) return;
+        if (t.mode === "sing") t.noteOn(midi, velocity);
+        else {
+          // The gate is already represented by heldNotes, so don't duplicate the
+          // note or undo a released finger that ended before startup.
+          engine.setSource({f0:midiToHz(midi)});
+          updateGate(t);
+        }
       });
-      return;
+      if (s.mode === "sing") return;
     }
     if (s.mode === "sing") singNoteOn(midi, velocity, s.body);
     else if (s.mode === "beatbox") {
