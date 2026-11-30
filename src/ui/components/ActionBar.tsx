@@ -43,9 +43,12 @@ export function ActionBar(props: { label: string; onSpace: () => void; children:
  */
 export function PrimaryButton(props: { label: string; playing?: boolean; busy?: string | null; pressed?: boolean; icon?: "play" | "breath"; className?: string; title?: string; onClick: () => void }) {
   const starting = useStore((s) => s.starting);
-  const text = starting && props.pressed !== false ? "Starting…" : props.busy ? props.busy : props.playing ? "Stop" : props.label;
+  // A Stop must remain clickable even while preparing/starting: disabling the
+  // button was a direct cause of a queued voice continuing after Stop.
+  const stoppable = !!props.playing || !!props.busy;
+  const text = stoppable ? "Stop" : starting && props.pressed !== false ? "Starting…" : props.label;
   return (
-    <button type="button" className={`act-primary${props.playing ? " on" : ""}${props.className ? " " + props.className : ""}`} onClick={props.onClick} disabled={starting || !!props.busy} title={props.title}>
+    <button type="button" className={`act-primary${props.playing ? " on" : ""}${props.className ? " " + props.className : ""}`} onClick={props.onClick} disabled={starting && !stoppable} title={props.title}>
       <span className={`act-icon ${props.playing ? "stop" : (props.icon ?? "play")}`} aria-hidden="true" />
       {text}
     </button>
