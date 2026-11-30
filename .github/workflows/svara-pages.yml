@@ -12,13 +12,17 @@ on:
       - "index.html"
       - "vite.config.ts"
       - "bun.lock"
+      - "package.json"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "tsconfig.json"
       - ".github/workflows/svara-pages.yml"
   workflow_dispatch:
 
+# PR builds do not need deployment credentials. Only the main-branch
+# deployment job receives Pages and OIDC write access.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   build:
@@ -84,6 +88,10 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     needs: build
     runs-on: ubuntu-latest
     environment:
