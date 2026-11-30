@@ -24,6 +24,7 @@ try {
     await page.getByRole("radio", { name: "Sing" }).click();
     await page.getByRole("button", { name: "Śiva mantra" }).click();
     assert.equal(await page.getByRole("textbox", { name: "Lyrics to sing" }).inputValue(), "ॐ नमः शिवाय।");
+    await page.getByRole("button",{name:"Calculate singing phonetics"}).click();
     assert.ok(await page.locator(".syllables .syl").count() >= 3, "Devanagari converted into sung syllables");
     const width = await page.evaluate(() => ({ viewport: innerWidth, doc: document.documentElement.scrollWidth }));
     assert.ok(width.doc < width.viewport + 6, "No viewport overflow: " + JSON.stringify(width));
