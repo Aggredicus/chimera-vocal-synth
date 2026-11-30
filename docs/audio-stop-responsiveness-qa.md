@@ -41,3 +41,10 @@ This is a CI upper bound, not an assertion that sound needs 350 ms to fade. The 
 Merge only after Rust/WASM, TypeScript, existing mobile/audio tests and the new stop-latency gate are successful. Do not confuse a passing static type check with audible behavior. Changes are in `fix/instant-audio-stop-and-response-qa`, reversible through one pull request.
 
 After deployment, acceptance on the user's Android phone should include: Stop during Speak preparation, a long Sanskrit phrase, a prolonged Sing performance, Beatbox, held Play breath, and a cross-mode video recording. If Stop fails again, use **Audio status → Copy diagnostics** to capture `halted`, `stopVersion`, `peak`, `load` and the AudioContext state.
+
+## Follow-up static review — 2026-11-30
+
+- Beatbox pad hits now capture the stop generation before waiting for audio startup, and verify both that generation and the current mode before scheduling. A queued hit must not unmute the voice after Stop or a tab switch.
+- The browser test deliberately holds AudioWorklet module initialization so cold-start cancellation is exercised even on fast hosts. It separately checks Speak's own Stop and Beatbox pad cancellation via global Stop and mode switch at both viewport sizes. After startup completes, the test samples sustained silence and the stop latch for one second. The 350 ms acoustic-signal gate applies to warm playback only, not time spent loading the worklet.
+- CI now explicitly runs `cargo test --workspace` before building WASM. The existing TypeScript, build, browser and audio checks remain mandatory for deployment.
+- These are code-level findings and test definitions, not passing runtime results. CI and physical Android acceptance must still be verified before treating the fix as released.
