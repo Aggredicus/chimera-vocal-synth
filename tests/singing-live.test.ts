@@ -77,6 +77,17 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 const cents = (f: number, midi: number) => 1200 * Math.log2(f / midiToHz(midi));
 
 describe("Sing mode, live keys", () => {
+  test("draft typing never recalculates phonetics until explicitly requested",()=>{
+    const st=useSing.getState();
+    st.setLyrics("ॐ नमः");
+    expect(useSing.getState().phoneticsReady).toBe(false);
+    expect(useSing.getState().lyrics).toBe("ॐ नमः");
+    useSing.getState().calculatePhonetics();
+    expect(useSing.getState().phoneticsReady).toBe(true);
+    expect(useSing.getState().syllables.length).toBeGreaterThan(0);
+    useSing.getState().setLyrics("ॐ नमः शिवाय");
+    expect(useSing.getState().phoneticsReady).toBe(false);
+  });
   test("each key sings the next syllable at its pitch; legato, melisma and release to silence", () => {
     voice = new WasmVoice(FS);
     useSing.getState().setVibrato(0);
