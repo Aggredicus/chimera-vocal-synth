@@ -24,6 +24,9 @@ export class AudioEngine {
   /** Final 5-ms stop fader, shared by speakers, analyzers and recorded audio. */
   private stopGain: GainNode | null = null;
   private halted = false;
+  private stopSerial = 0;
+  /** Async preparations must check this before scheduling after an awaited start. */
+  get stopVersion(): number { return this.stopSerial; }
   private safety: DynamicsCompressorNode | null = null;
   private initializing: Promise<void> | null = null;
   /** "close mic" chain: proximity bass, presence, compression (beatboxers cup the mic) */
@@ -303,6 +306,7 @@ export class AudioEngine {
    * resonating airway, or queued beat. Safe to call before audio has started.
    */
   hardStop(): void {
+    this.stopSerial++;
     this.halted = true;
     this.lastPlan = null;
     const ctx = this.ctx, fader = this.stopGain;
