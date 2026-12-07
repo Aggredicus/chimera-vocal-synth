@@ -17,7 +17,8 @@ import type { Gesture } from "../wasm/types.ts";
 import { nearestBody, type BodyMix } from "./body.ts";
 import { TUNES } from "../song/tunes.ts";
 import { fitSong, la } from "../song/fit.ts";
-import { toChimeraNotes, type PerformanceScore } from "../song/performance.ts";
+import { toChimeraNotes, validateScore, type PerformanceScore } from "../song/performance.ts";
+import { contourGestures, timedContours, type TimedPitch } from "../song/contour.ts";
 
 /** A note on the piano roll, on the voice clock (s); t1 is null while it is held. */
 export interface RollNote {
@@ -26,6 +27,7 @@ export interface RollNote {
   t1: number | null;
   text: string;
   demo: boolean;
+  curve?: TimedPitch[];
 }
 
 /** What the piano roll draws, read every frame (mutated in place: no re-render per note). */
@@ -292,6 +294,7 @@ interface TuneRun {
   /** voice clock of plan time 0, once the worklet has it */
   offset: number | null;
   hooks: TuneHooks;
+  curves?: TimedPitch[][];
 }
 
 /** What a caller (Record video) does as a tune's run begins, ends or is stopped. */
@@ -318,7 +321,10 @@ engine.onPlanned((m) => {
   const d = demoRun;
   if (!d || m.id !== d.id) return;
   d.offset = m.t0;
-  d.times.forEach(([a, b], k) => addNote(d.midi[k], m.t0 + a, d.text[k], true, m.t0 + b - 0.02));
+  d.times.forEach(([a, b], k) => {
+    const n=addNote(d.midi[k], m.t0+a, d.text[k], true, m.t0+b-0.02);
+    if(d.curves?.[k]?.length) n.curve=d.curves[k].map(p=>({...p,t:p.t+m.t0}));
+  });
 });
 
 /**
@@ -374,23 +380,26 @@ export async function playPerformance(score: PerformanceScore, body: BodyMix,
   // Never block a user-requested physical performance on an optional
   // English dictionary download. CHIMERA's bundled G2P handles text offline.
   if (token !== demoToken) return false;
+  score=validateScore(score);
   const st = useSing.getState();
   const syls = lyricsToSyllables(score.lyrics);
   const { notes, from, t0 } = toChimeraNotes(score, syls);
   if (!notes.length) return false;
   const plan = planSong(notes, { body, bpm: score.bpm, t0, vibrato: st.vibrato });
-  hooks.onStart?.();
   const beat = 60 / score.bpm;
   let t = t0;
   const times = notes.map((n): [number,number] => {
     const a = t; t += n.beats * beat; return [a, t];
   });
-  const planId = engine.schedule({ gestures: plan.gestures, segments: plan.segments, end: plan.end });
+  const curves=timedContours(score,times);
+  const gestures=contourGestures(curves,plan.gestures);
+  hooks.onStart?.();
+  const planId = engine.schedule({ gestures, segments: plan.segments, end: plan.end });
   const parent: number[] = [];
   notes.forEach((n, i) => parent.push(n.syl.melisma && i > 0 ? parent[i - 1] : i));
   const shown = parent.map((p) => written(notes[p].syl));
   demoRun = { id: planId, times, midi: notes.map(n => n.midi), text: notes.map(n => n.syl.text),
-    shown, parent, from, end: plan.end, offset: null, hooks };
+    shown, parent, from, end: plan.end, offset: null, hooks, curves };
   useSing.setState({ lyrics: score.lyrics, syllables: syls, phoneticsReady:true, cursor: 0, playing: "imported-score", at: -1 });
   return true;
 }
