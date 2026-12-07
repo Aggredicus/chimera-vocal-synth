@@ -16,7 +16,7 @@ export function timedContours(score:PerformanceScore,times:readonly [number,numb
  * The strong pitch-only target overrides most of the ordinary note pitch while leaving
  * consonants, breath and vocal anatomy untouched. Engine's 30 ms tracking remains.
  */
-export function contourGestures(curves:readonly TimedPitch[][],base:readonly Gesture[]):Gesture[]{
+export function contourGestures(curves:readonly TimedPitch[][],base:readonly Gesture[],gaps:readonly [number,number][]=[]):Gesture[]{
   const extra:Gesture[]=[];
   for(const curve of curves){
     for(let i=0;i<curve.length;i++){
@@ -26,6 +26,11 @@ export function contourGestures(curves:readonly TimedPitch[][],base:readonly Ges
         rampOut:next?next.t-p.t:0.012,
         strength:128,targets:{f0:p.hz,vibrato:0},label:"svara contour"});
     }
+  }
+  // Attenuate clearly unobserved gaps in expressive scores, leaving the next onset margin.
+  for(const [a,b] of gaps){
+    if(b-a<0.09)continue;
+    extra.push({t0:a+0.015,t1:b-0.035,rampIn:0.015,rampOut:0.015,strength:128,targets:{breath:0},label:"contour gap"});
   }
   if(base.length+extra.length>MAX_SCHEDULE_GESTURES)
     throw Error("Contour and phonetics exceed the engine's 4000-gesture limit; split this song into shorter phrases");
