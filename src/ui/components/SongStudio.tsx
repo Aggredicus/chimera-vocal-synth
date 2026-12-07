@@ -13,6 +13,7 @@ import { lyricsToSyllables } from "../../wasm/engine.ts";
 import { useStore } from "../store.ts";
 import { playPerformance, stopSinging, useSing } from "../singing.ts";
 import { Chip } from "./Screen.tsx";
+import { StemMixer } from "./StemMixer.tsx";
 import { KeyboardLauncher } from "./SanskritKeyboard.tsx";
 import { useSanskritTextField } from "../sanskritKeyboardBridge.ts";
 
@@ -278,6 +279,7 @@ export function SongStudio() {
         {songs.map(s=><option key={s.title} value={"song:"+s.title}>{s.title}</option>)}
       </select></label></div>
       {open && <div className="studio-inside">
+        <StemMixer />
         <div className="studio-row">
           <label>Song title <input aria-label="Song title" maxLength={200} value={score.title} onChange={e=>setScore(prev=>({...prev,title:e.target.value}))} /></label>
           <Chip toggle={false} disabled={!score.title.trim()} onClick={()=>{try{rememberSong(score);}catch(e){setStatus(String(e));}}}>Save to Songs</Chip>
