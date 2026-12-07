@@ -4,7 +4,11 @@
 import type { Syllable, SungNote } from "../wasm/types.ts";
 
 export const SCORE_KIND = "svara-chimera-score";
+export interface PitchPoint { at: number; hz: number; confidence: number }
+export const MAX_CONTOUR_POINTS = 2400;
 export interface PerformanceNote {
+  /** Optional continuous F0 samples; at is the fraction of this note duration (0–1). */
+  pitchCurve?: PitchPoint[];
   midi: number;
   startSeconds: number;
   durationSeconds: number;
@@ -45,6 +49,7 @@ export function validateScore(raw: unknown): PerformanceScore {
       !finite(x.source.durationSeconds) || x.source.durationSeconds < 0 || x.source.durationSeconds > 3600 ||
       !["pitch-estimate", "manual", "import"].includes(x.source.method)) throw Error("Invalid source metadata");
   const notes: PerformanceNote[] = [];
+  let totalPoints=0;
   for (let i = 0; i < x.notes.length; i++) {
     const n = x.notes[i] as PerformanceNote;
     if (!n || !finite(n.midi) || n.midi < 24 || n.midi > 108 ||
@@ -55,8 +60,17 @@ export function validateScore(raw: unknown): PerformanceScore {
       throw Error("Invalid note " + (i + 1));
     }
     if (i && n.startSeconds < notes[i - 1].startSeconds) throw Error("Notes must be time-ordered");
+    let pitchCurve: PitchPoint[] | undefined;
+    if(n.pitchCurve !== undefined){
+      if(!Array.isArray(n.pitchCurve)||n.pitchCurve.length<2||n.pitchCurve.length>512|| (totalPoints+=n.pitchCurve.length)>MAX_CONTOUR_POINTS) throw Error("Invalid or oversized pitch curve in note "+(i+1));
+      pitchCurve=[];
+      for(const point of n.pitchCurve){
+        if(!point||!finite(point.at)||point.at<0||point.at>1||!finite(point.hz)||point.hz<40||point.hz>1200||!finite(point.confidence)||point.confidence<0||point.confidence>1|| (pitchCurve.length>0&&point.at<=pitchCurve.at(-1)!.at)) throw Error("Invalid pitch curve point in note "+(i+1));
+        pitchCurve.push({at:point.at,hz:point.hz,confidence:point.confidence});
+      }
+    }
     notes.push({ midi: Math.round(n.midi), startSeconds: n.startSeconds, durationSeconds: n.durationSeconds,
-      confidence: n.confidence, syllableIndex: n.syllableIndex });
+      confidence: n.confidence, syllableIndex: n.syllableIndex, ...(pitchCurve?{pitchCurve}:{}) });
   }
   return {
     format: SCORE_KIND, version: 1, title: x.title, lyrics: x.lyrics, bpm: x.bpm,
@@ -64,7 +78,8 @@ export function validateScore(raw: unknown): PerformanceScore {
   };
 }
 export function updateNote(score: PerformanceScore, index: number, patch: Partial<PerformanceNote>): PerformanceScore {
-  return validateScore({ ...score, notes: score.notes.map((n, i) => i === index ? { ...n, ...patch } : n) });
+  return validateScore({ ...score, notes: score.notes.map((n, i) => i === index ? { ...n, ...patch,
+    ...(patch.midi!==undefined && patch.pitchCurve===undefined && n.pitchCurve ? {pitchCurve:n.pitchCurve.map(p=>({...p,hz:p.hz*2**((Math.round(patch.midi!)-n.midi)/12)}))}: {}) } : n) });
 }
 export function alignEstimatedNotes(notes: Omit<PerformanceNote, "syllableIndex">[], syllables: readonly Syllable[]): PerformanceNote[] {
   const size = syllables.length;
