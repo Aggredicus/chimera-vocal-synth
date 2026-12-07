@@ -315,7 +315,7 @@ export function SongStudio() {
         </div>
         <div className="studio-facts">
           {score.notes.length} notes · {contourCount} pitch samples · {syllables.length} syllables · {fix(span,1)} s · estimated timing
-          {phoneticsReady && phonetics.heldGapSeconds > 0.15 && " · " + fix(phonetics.heldGapSeconds,1) + " s silent gaps held (not true rests yet)"}
+          {phoneticsReady && phonetics.heldGapSeconds > 0.15 && " · " + fix(phonetics.heldGapSeconds,1) + (contourCount?" s gaps · approximate breath attenuation":" s silent gaps held (not true rests yet)")}
         </div>
         <div className="studio-roll" role="img" aria-label={"Estimated melody visualization containing " + score.notes.length + " notes"}>
           <svg viewBox="0 0 800 125" preserveAspectRatio="none">
