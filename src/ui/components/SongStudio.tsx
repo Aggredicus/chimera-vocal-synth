@@ -213,7 +213,7 @@ export function SongStudio() {
           }));
           setPage(0); setProgress(null);
           setStatus(estimated.length
-            ? estimated.length + " candidate notes. Enter/verify lyrics, edit the pitches and syllables, then Perform."
+            ? estimated.length + " candidate phrases with continuous F0 where available. Enter/verify lyrics and syllables, then Perform."
             : "No stable single voice found. Use demo/manual notes, or upload isolated vocals.");
           w.terminate(); worker.current = null;
         }
@@ -243,7 +243,7 @@ export function SongStudio() {
   };
   const transpose = (semitones: number) => {
     try { setScore(prev => validateScore({ ...prev,
-      notes: prev.notes.map(n => ({ ...n, midi: n.midi + semitones })) })); }
+      notes: prev.notes.map(n => ({ ...n, midi: n.midi + semitones, ...(n.pitchCurve?{pitchCurve:n.pitchCurve.map(p=>({...p,hz:p.hz*2**(semitones/12)}))}:{}) })) })); }
     catch (e) { setStatus(String(e)); }
   };
   const remove = (i: number) => { setScore(prev => ({ ...prev, notes: prev.notes.filter((_,k) => i !== k) })); };
@@ -264,7 +264,8 @@ export function SongStudio() {
   const noteRows = score.notes.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const maxPage = Math.max(0, Math.ceil(score.notes.length / PAGE_SIZE) - 1);
   const span = Math.max(1, ...score.notes.map(n => n.startSeconds + n.durationSeconds));
-  const midis = score.notes.map(n => n.midi);
+  const contourCount=score.notes.reduce((sum,n)=>sum+(n.pitchCurve?.length??0),0);
+  const midis = score.notes.flatMap(n => [n.midi,...(n.pitchCurve??[]).map(p=>69+12*Math.log2(p.hz/440))]);
   const low = Math.min(48, ...midis), high = Math.max(72, ...midis), range = Math.max(1, high - low);
   return (
     <section className="song-studio">
@@ -296,7 +297,7 @@ export function SongStudio() {
           <audio controls preload="metadata" src={reference.url} aria-label="Locally loaded reference audio" />
         </div>}
         <p className="studio-status" role="status">{status}{progress !== null ? " " + progress + "%" : ""}</p>
-        <p className="studio-hint">Offline estimate: one dominant pitched voice. This does not identify lyrics, split harmonies, or recover accurate timing from a full mix. No uploads or external models.</p>
+        <p className="studio-hint">Offline estimate: one dominant pitch trajectory, including slides and oscillations. This does not identify lyrics, split harmonies, or recover accurate timing from a full mix. No uploads or external models. Measured curves drive the voice; clearing a curve restores ordinary note playback.</p>
         <div className="studio-row">
           <label>Lyrics · Sanskrit / English
             <KeyboardLauncher target="studio" label="अ Compose Sanskrit" />
@@ -313,13 +314,13 @@ export function SongStudio() {
           </label>
         </div>
         <div className="studio-facts">
-          {score.notes.length} notes · {syllables.length} syllables · {fix(span,1)} s · estimated timing
+          {score.notes.length} notes · {contourCount} pitch samples · {syllables.length} syllables · {fix(span,1)} s · estimated timing
           {phoneticsReady && phonetics.heldGapSeconds > 0.15 && " · " + fix(phonetics.heldGapSeconds,1) + " s silent gaps held (not true rests yet)"}
         </div>
         <div className="studio-roll" role="img" aria-label={"Estimated melody visualization containing " + score.notes.length + " notes"}>
           <svg viewBox="0 0 800 125" preserveAspectRatio="none">
             {[0,1,2,3,4].map(i => <line key={i} x1="0" x2="800" y1={8+i*26} y2={8+i*26} stroke="currentColor" opacity=".13" />)}
-            {score.notes.map((n,i) => <rect key={i} x={8 + n.startSeconds/span * 775}
+            {score.notes.map((n,i) => n.pitchCurve ? <polyline key={i} fill="none" stroke={n.confidence<.6?"#eda66a":"#71e7c9"} strokeWidth="2" points={n.pitchCurve.map(p=>`${8+(n.startSeconds+p.at*n.durationSeconds)/span*775},${6+(high-(69+12*Math.log2(p.hz/440)))/range*105}`).join(" ")} /> : <rect key={i} x={8 + n.startSeconds/span * 775}
               y={6 + (high - n.midi)/range * 105} width={Math.max(2, n.durationSeconds/span*775)} height="5"
               rx="2" fill={n.confidence<.6?"#eda66a":"#71e7c9"} opacity={Math.max(.25,n.confidence)} />)}
           </svg>
@@ -355,7 +356,7 @@ export function SongStudio() {
                   onChange={e => edit(i,{syllableIndex:Number(e.target.value)})}>
                   {syllables.length ? syllables.map((s,k) => <option key={k} value={k}>{k+1} · {s.text}</option>) : <option value={0}>a</option>}
                 </select></td>
-                <td>{Math.round(n.confidence*100)}%</td>
+                <td>{Math.round(n.confidence*100)}%{n.pitchCurve && <><br/>{n.pitchCurve.length} pts <button type="button" aria-label={"Clear pitch curve note "+(i+1)} onClick={()=>edit(i,{pitchCurve:undefined})}>Clear</button></>}</td>
                 <td><button type="button" aria-label={"Remove note "+(i+1)} onClick={() => remove(i)}>×</button></td>
               </tr>;
             })}</tbody>
