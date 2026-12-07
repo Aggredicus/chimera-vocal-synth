@@ -116,7 +116,10 @@ export function PianoRoll() {
       }
       beam(ctx, r, V.green, live ? 1.6 : 1.2, { alpha: live ? 1 : future ? 0.38 : 0.62, hot: live });
       if (n.text && n.text !== "~") {
-        const text = n.text.toUpperCase();
+        const target = Math.round(n.midi-tonic);
+        const svara = svaraAt(target,tonic,tuning);
+        const suffix = svara.octave===0?"":svara.octave>0?`+${svara.octave}`:String(svara.octave);
+        const text = axis==="svara" ? `${svara.name}${suffix} · ${n.text}` : n.text.toUpperCase();
         const o = { size: 10, color: live ? V.white : TEXT.secondary, ls: 0.12, alpha: future ? 0.6 : 1 };
         // a tune's coming syllables scroll in from the right edge, cut by it until they're in
         label(ctx, text, x0 + 1, yc - barH / 2 - 4, { ...o, moving: x0 + 1 + labelWidth(ctx, text, o) > w });
