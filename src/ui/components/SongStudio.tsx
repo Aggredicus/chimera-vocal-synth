@@ -20,6 +20,17 @@ const MAX_FILE = 80 * 1024 * 1024;
 const MAX_SECONDS = 180;
 const ANALYSIS_HZ = 11025;
 const PAGE_SIZE = 18;
+const LIBRARY_KEY = "chimera.svara.songs.v1";
+const MAX_SONGS = 24;
+function readSongs(): PerformanceScore[] {
+  try {
+    const raw=localStorage.getItem(LIBRARY_KEY);
+    if(!raw || raw.length>2_000_000) return [];
+    const parsed:unknown=JSON.parse(raw);
+    if(!Array.isArray(parsed)) return [];
+    return parsed.slice(0,MAX_SONGS).flatMap(x=>{try{return [validateScore(x)];}catch{return [];}});
+  } catch { return []; }
+}
 
 function localWavSamples(buf: AudioBuffer): Float32Array {
   const seconds = Math.min(MAX_SECONDS, buf.duration);
@@ -47,6 +58,8 @@ const fix = (n: number, places = 2) => n.toFixed(places);
 export function SongStudio() {
   const [open, setOpen] = useState(false);
   const [score, setScore] = useState<PerformanceScore>(() => blankScore());
+  const [songs,setSongs]=useState<PerformanceScore[]>(readSongs);
+  const [selected,setSelected]=useState("");
   const keyboardField = useSanskritTextField("studio",score.lyrics,(value)=>setScore(prev=>({...prev,lyrics:value})));
   const [reference, setReference] = useState<{ name: string; url: string } | null>(null);
   const [status, setStatus] = useState("Local-only. No files are uploaded.");
@@ -96,6 +109,25 @@ export function SongStudio() {
     recordingRef.current?.cancel();
     recordingRef.current = null;
     setPending(false); setRecording(false);
+  };
+  const rememberSong=(candidate:PerformanceScore)=>{
+    const clean=validateScore(candidate);
+    // Same title replaces the previous revision; imported audio never enters storage.
+    const next=[clean,...songs.filter(s=>s.title!==clean.title)].slice(0,MAX_SONGS);
+    setSongs(next); setSelected(clean.title);
+    try {
+      const json=JSON.stringify(next);
+      if(json.length>2_000_000) throw Error("Song library limit reached");
+      localStorage.setItem(LIBRARY_KEY,json);
+      setStatus("Saved to Songs on this device. Export JSON for a portable copy.");
+    } catch {setStatus("Saved for this session only; device storage unavailable or full. Export JSON to keep it.");}
+  };
+  const chooseSong=(title:string)=>{
+    stop(); worker.current?.terminate(); worker.current=null; setProgress(null);
+    setReference(null); setSelected(title); setPage(0);
+    const loaded=songs.find(s=>s.title===title);
+    if(loaded){setScore(loaded);setStatus("Loaded "+loaded.title+". Score only; no original audio stored.");}
+    else if(title==="__demo__"){setScore(blankScore());setStatus("Loaded editable practice score; not a traditional melody.");}
   };
   const playback = async (record = false) => {
     if (playing || pending) { stop(); return; }
@@ -147,6 +179,7 @@ export function SongStudio() {
   };
   const analyzeFile = async (file: File) => {
     if (file.size > MAX_FILE) { setStatus("File exceeds 80 MB browser-analysis limit."); return; }
+    stop(); setSelected("");
     const token = ++request.current;
     worker.current?.terminate();
     worker.current = null;
@@ -167,7 +200,7 @@ export function SongStudio() {
       worker.current = w;
       w.onmessage = (event: MessageEvent<PitchResponse>) => {
         const m = event.data;
-        if (m.id !== token) return;
+        if (m.id !== token || token !== request.current) return;
         if (m.type === "progress") setProgress(m.percent);
         else if (m.type === "error") { setStatus("Pitch analysis error: " + m.message); setProgress(null); w.terminate(); worker.current = null; }
         else {
@@ -187,7 +220,7 @@ export function SongStudio() {
       w.onerror = e => { setStatus("Pitch Worker failed: " + e.message); setProgress(null); w.terminate(); worker.current = null; };
       w.postMessage({ id: token, samples: mono, sampleRate: ANALYSIS_HZ }, [mono.buffer]);
     } catch (e) {
-      if (token === request.current) { setStatus("Could not decode or analyze audio: " + String(e)); setProgress(null); }
+      if (token === request.current) { setStatus("Could not decode or analyze audio (try extracting WAV from video): " + String(e)); setProgress(null); }
     }
   };
   const fileChanged = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -200,7 +233,7 @@ export function SongStudio() {
     if (f.size > 1_000_000) { setStatus("JSON score exceeds 1 MB"); return; }
     try {
       const loaded = validateScore(JSON.parse(await f.text()));
-      stop(); setScore(loaded); setPage(0); setStatus("Score loaded. Audio is not included in a JSON score.");
+      stop(); worker.current?.terminate(); worker.current=null; setProgress(null); setReference(null); setScore(loaded); setPage(0); rememberSong(loaded);
     } catch (err) { setStatus("Invalid score: " + String(err)); }
   };
   const edit = (i: number, patch: Partial<PerformanceNote>) => {
@@ -239,14 +272,22 @@ export function SongStudio() {
         <small>{open ? "Collapse" : "Upload · detect pitches · edit score · sing · record"}</small>
       </button>
       {open && <div className="studio-inside">
+        <div className="studio-row">
+          <label>Songs <select aria-label="Songs" value={selected} onChange={e=>chooseSong(e.target.value)}>
+            <option value="">Current / unsaved score</option><option value="__demo__">Svara practice demo</option>
+            {songs.map(s=><option key={s.title} value={s.title}>{s.title}</option>)}
+          </select></label>
+          <label>Song title <input aria-label="Song title" maxLength={200} value={score.title} onChange={e=>setScore(prev=>({...prev,title:e.target.value}))} /></label>
+          <Chip toggle={false} disabled={!score.title.trim()} onClick={()=>{try{rememberSong(score);}catch(e){setStatus(String(e));}}}>Save to Songs</Chip>
+        </div>
         <div className="studio-toolbar">
-          <label className="studio-file">Upload audio
-            <input type="file" aria-label="Upload reference song audio" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a" onChange={e => void fileChanged(e)} />
+          <label className="studio-file">Upload audio or video
+            <input type="file" aria-label="Upload reference song audio or video" accept="audio/*,video/*,.wav,.mp3,.flac,.ogg,.m4a,.mp4,.webm,.mov" onChange={e => void fileChanged(e)} />
           </label>
           <label className="studio-file">Import score JSON
             <input type="file" aria-label="Import performance score JSON" accept=".json,application/json" onChange={e => void scoreChanged(e)} />
           </label>
-          <Chip toggle={false} onClick={() => { stop(); setScore(blankScore()); setStatus("Loaded editable demo. Enter English or Sanskrit lyrics."); setPage(0); }}>Demo</Chip>
+          <Chip toggle={false} onClick={() => chooseSong("__demo__")}>Demo</Chip>
           <Chip toggle={false} onClick={() => download(JSON.stringify(score, null, 2), "svara-performance.json")}>Export JSON</Chip>
         </div>
         {reference && <div className="studio-reference">
