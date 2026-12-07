@@ -392,7 +392,14 @@ export async function playPerformance(score: PerformanceScore, body: BodyMix,
     const a = t; t += n.beats * beat; return [a, t];
   });
   const curves=timedContours(score,times);
-  const gestures=contourGestures(curves,plan.gestures);
+  const gaps:[number,number][]=[];
+  if(curves.some(c=>c.length)){
+    for(let i=0;i+1<times.length;i++){
+      const a=times[i][0]+Math.min(score.notes[i].durationSeconds,times[i][1]-times[i][0]);
+      const z=times[i+1][0]; if(z-a>=0.09)gaps.push([a,z]);
+    }
+  }
+  const gestures=contourGestures(curves,plan.gestures,gaps);
   hooks.onStart?.();
   const planId = engine.schedule({ gestures, segments: plan.segments, end: plan.end });
   const parent: number[] = [];
