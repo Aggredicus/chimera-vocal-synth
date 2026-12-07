@@ -50,3 +50,21 @@ Each note can have `pitchCurve`: an ordered array of 2–512 points, e.g. `[{"at
 The local worker samples candidate F0 about every 25 ms, using normalized difference minima and fractional-lag refinement. It does not classify ornaments or separate overlapping voices. The imported pitch curves become strong, overlapping cosine-ramped F0 gestures on the existing voice clock, suppressing added vibrato in covered spans. The engine still blends base pitch and follows the target with its existing 30 ms response, so the amber output need not exactly match the green reference. Unobserved longer gaps receive breath attenuation, not guaranteed digital silence. The full gesture schedule must fit the existing 4000-record limit; split longer works. No ABI, native planner or engine change is required. 
 
 For a recording already displaying colored pitch lines, an assistant may trace its moving playhead and map the labeled grid to approximate frequencies. Such a score is a diagram-derived estimate, not acoustic F0; identify the tonic, octave assumptions, track identity and any ambiguity. Keep recording-specific scores private. The browser continues to support a single physical voice; separate vocal and instrumental scores are not a simultaneous duet.
+
+
+## Two-source guided separation and audition
+
+When a recording has two known continuous pitch guides (e.g. vocal and sitar), the offline Python tool can extract soft-masked estimates from the original audio. It is not a general-purpose blind separator or a neural model.
+
+```sh
+python -m pip install numpy scipy
+ffmpeg -i input.mp4 -vn -ac 1 -c:a pcm_f32le input.wav
+python tools/separate-svara.py input.wav voice.chimera.json sitar.chimera.json output
+python -m unittest discover -s tests -p 'test_svara_separation.py'
+```
+
+Input is a mono WAV (8–48 kHz, 0.5–60 seconds) and two existing version-1 contour scores with shared source time origin. Longer recordings should be split. The tool estimates independent octave and timing corrections from spectral harmonic evidence, searches offsets from −0.4 to +0.4 seconds, and builds soft spectral masks for each trajectory. Shared harmonics and unexplained sound are preferentially assigned to a residual. Inverse STFT uses the original mixture phase; the three stems sum approximately to the original waveform, which verifies reconstruction but does not establish separation quality. Calibration and RMS diagnostics are in report.json. Original sources, guide data and produced stems stay off git.
+
+Open Sing → Song Studio → Voice / sitar stems. Import vocal.wav, sitar.wav, and optionally residual.wav. Play stems starts the decoded buffers at a single Web Audio clock time; individual gains, solo controls, Voice + sitar, All stems, and Stop support comparative listening. The original-audio mixer is separate from the physical voice synthesizer. It does not yet drive two simultaneous synthesized instruments or draw a combined live contour; use the existing individual score player for synthesized vocal contours. This is an audition aid, not a DAW.
+
+For overlapping pitches, especially unison, a mono mixture is underdetermined; neither source can be independently verified without reference stems. Percussive attacks, breath, and sympathetic strings may leak or remain in residual. The method requires two guides; it does not automatically label or discover two performers from arbitrary mixed recordings. No browser build or native engine test is implied by the standalone numerical experiment.
