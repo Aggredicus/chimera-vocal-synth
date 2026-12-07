@@ -27,7 +27,7 @@ Open **Sing → Song studio**. **Songs** contains a practice demo and locally im
 }
 ```
 
-Use source-relative seconds, MIDI notes 24–108, confidence 0–1, nonnegative syllable indices and monotonically increasing start times. Existing score limits and validation apply. Version 1 quantizes to integer MIDI and holds gaps with the prior vowel; it cannot encode faithful rests, source-separated tracks or continuous meend curves. BPM is existing planner metadata, not a tempo-stretch operation.
+Use source-relative seconds, MIDI notes 24–108, confidence 0–1, nonnegative syllable indices and monotonically increasing start times. Existing score limits and validation apply. Version 1 remains backward-compatible: integer MIDI is the note anchor; optional pitchCurve samples carry continuous Hz. Legacy scores hold gaps with the prior vowel; expressive scores add approximate breath attenuation in clear gaps. This is not source separation or a faithful rest/phoneme alignment engine. BPM is existing planner metadata, not a tempo-stretch operation.
 
 ## The string-length scale
 
@@ -42,3 +42,11 @@ No third-party recording, source-specific transcription, or lyrics are checked i
 ## Verification
 
 The ratio tests cover inverse length, octave folding (including negative octaves), fifth placement, strict ordering and tonic translation. Run `bun run test`, `bun run typecheck`, `bun run lint:layout`, then a browser smoke test of the Songs selector, reload persistence, imported score performance, stop, and the Svara/Piano switch. No independent reviewer or native-engine run is implied by these tests.
+
+## Continuous pitch (meend, gamaka, āndolan)
+
+Each note can have `pitchCurve`: an ordered array of 2–512 points, e.g. `[{"at":0,"hz":146.83,"confidence":0.9},{"at":0.5,"hz":165.2,"confidence":0.8},{"at":1,"hz":146.83,"confidence":0.9}]`. At is the fraction of the note's measured duration. The total limit is 2400 points and all frequencies must be 40–1200 Hz. Transposing scales the Hz values; changing duration stretches the curve. Clear in the note table returns that note to ordinary singing. Old scores still load. 
+
+The local worker samples candidate F0 about every 25 ms, using normalized difference minima and fractional-lag refinement. It does not classify ornaments or separate overlapping voices. The imported pitch curves become strong, overlapping cosine-ramped F0 gestures on the existing voice clock, suppressing added vibrato in covered spans. The engine still blends base pitch and follows the target with its existing 30 ms response, so the amber output need not exactly match the green reference. Unobserved longer gaps receive breath attenuation, not guaranteed digital silence. The full gesture schedule must fit the existing 4000-record limit; split longer works. No ABI, native planner or engine change is required. 
+
+For a recording already displaying colored pitch lines, an assistant may trace its moving playhead and map the labeled grid to approximate frequencies. Such a score is a diagram-derived estimate, not acoustic F0; identify the tonic, octave assumptions, track identity and any ambiguity. Keep recording-specific scores private. The browser continues to support a single physical voice; separate vocal and instrumental scores are not a simultaneous duet.
