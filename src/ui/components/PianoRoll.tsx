@@ -114,7 +114,13 @@ export function PianoRoll() {
         ctx.fill(r);
         ctx.restore();
       }
-      beam(ctx, r, V.green, live ? 1.6 : 1.2, { alpha: live ? 1 : future ? 0.38 : 0.62, hot: live });
+      beam(ctx, r, V.green, live ? 1.6 : 1.2, { alpha: n.curve ? 0.2 : live ? 1 : future ? 0.38 : 0.62, hot: live });
+      if(n.curve){
+        const pts:Pt[]=n.curve.filter(p=>p.t<=t1+0.02).map(p=>[x(p.t),y(hzToMidi(p.hz))]);
+        ctx.save(); ctx.beginPath(); ctx.rect(left,top,Math.max(0,w-left),Math.max(0,h-top)); ctx.clip();
+        if(pts.length>1)beamPts(ctx,pts,V.green,1.8,{hot:live});
+        ctx.restore();
+      }
       if (n.text && n.text !== "~") {
         const target = Math.round(n.midi-tonic);
         const svara = svaraAt(target,tonic,tuning);
@@ -148,7 +154,7 @@ export function PianoRoll() {
   return <div style={{display:"flex",flexDirection:"column",minHeight:0,flex:1}}>
     <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center",padding:"4px 6px"}}>
       <label>Scale <select value={axis} onChange={e=>setAxis(e.target.value==="piano"?"piano":"svara")}><option value="svara">Svara · string length</option><option value="piano">Piano · semitones</option></select></label>
-      {axis==="svara" && <><label>Sa <select value={tonic} onChange={e=>setTonic(Number(e.target.value))}>{Array.from({length:37},(_,i)=>i+36).map(m=><option key={m} value={m}>{NAMES[m%12]}{Math.floor(m/12)-1} · {midiHz(m).toFixed(1)} Hz</option>)}</select></label><label>Reference <select value={tuning} onChange={e=>setTuning(e.target.value==="equal"?"equal":"just")}><option value="just">5-limit ratios</option><option value="equal">12-TET</option></select></label><small>L / L(Sa) · guide only, amber = actual vocal pitch</small></>}
+      {axis==="svara" && <><label>Sa <select value={tonic} onChange={e=>setTonic(Number(e.target.value))}>{Array.from({length:37},(_,i)=>i+36).map(m=><option key={m} value={m}>{NAMES[m%12]}{Math.floor(m/12)-1} · {midiHz(m).toFixed(1)} Hz</option>)}</select></label><label>Reference <select value={tuning} onChange={e=>setTuning(e.target.value==="equal"?"equal":"just")}><option value="just">5-limit ratios</option><option value="equal">12-TET</option></select></label><small>L / L(Sa) · green = target contour · amber = actual voice</small></>}
     </div>
     <canvas ref={ref} className="instrument-canvas roll-canvas" style={{flex:1,minHeight:140}} aria-label="Live scrolling pitch, score syllables, and actual voice on the selected scale" />
   </div>;
