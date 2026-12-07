@@ -114,7 +114,7 @@ export function SongStudio() {
     const clean=validateScore(candidate);
     // Same title replaces the previous revision; imported audio never enters storage.
     const next=[clean,...songs.filter(s=>s.title!==clean.title)].slice(0,MAX_SONGS);
-    setSongs(next); setSelected(clean.title);
+    setSongs(next); setSelected("song:"+clean.title);
     try {
       const json=JSON.stringify(next);
       if(json.length>2_000_000) throw Error("Song library limit reached");
@@ -123,9 +123,10 @@ export function SongStudio() {
     } catch {setStatus("Saved for this session only; device storage unavailable or full. Export JSON to keep it.");}
   };
   const chooseSong=(title:string)=>{
+    if(!title){setSelected("");return;}
     stop(); worker.current?.terminate(); worker.current=null; setProgress(null);
-    setReference(null); setSelected(title); setPage(0);
-    const loaded=songs.find(s=>s.title===title);
+    setReference(null); setSelected(title); setPage(0); setOpen(true);
+    const loaded=title.startsWith("song:")?songs.find(s=>s.title===title.slice(5)):undefined;
     if(loaded){setScore(loaded);setStatus("Loaded "+loaded.title+". Score only; no original audio stored.");}
     else if(title==="__demo__"){setScore(blankScore());setStatus("Loaded editable practice score; not a traditional melody.");}
   };
@@ -271,12 +272,12 @@ export function SongStudio() {
         <span>{open ? "▾" : "▸"} Song → 3D voice studio</span>
         <small>{open ? "Collapse" : "Upload · detect pitches · edit score · sing · record"}</small>
       </button>
+      <div className="studio-toolbar"><label>Songs <select aria-label="Songs" value={selected} onChange={e=>chooseSong(e.target.value)}>
+        <option value="">Current / unsaved score</option><option value="__demo__">Svara practice demo</option>
+        {songs.map(s=><option key={s.title} value={"song:"+s.title}>{s.title}</option>)}
+      </select></label></div>
       {open && <div className="studio-inside">
         <div className="studio-row">
-          <label>Songs <select aria-label="Songs" value={selected} onChange={e=>chooseSong(e.target.value)}>
-            <option value="">Current / unsaved score</option><option value="__demo__">Svara practice demo</option>
-            {songs.map(s=><option key={s.title} value={s.title}>{s.title}</option>)}
-          </select></label>
           <label>Song title <input aria-label="Song title" maxLength={200} value={score.title} onChange={e=>setScore(prev=>({...prev,title:e.target.value}))} /></label>
           <Chip toggle={false} disabled={!score.title.trim()} onClick={()=>{try{rememberSong(score);}catch(e){setStatus(String(e));}}}>Save to Songs</Chip>
         </div>
