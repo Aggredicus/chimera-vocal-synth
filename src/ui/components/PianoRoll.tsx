@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { lengthY, midiHz, svaraAt, type SvaraTuning } from "../../song/svara.ts";
 import { usePhosphor } from "../usePhosphor.ts";
 import { engine } from "../../audio/AudioEngine.ts";
 import { useStore } from "../store.ts";
@@ -25,6 +26,9 @@ const hzToMidi = (f: number) => 69 + 12 * Math.log2(f / 440);
  * vibrato), on the vector display.
  */
 export function PianoRoll() {
+  const [axis, setAxis] = useState<"svara" | "piano">("svara");
+  const [tonic, setTonic] = useState(50);
+  const [tuning, setTuning] = useState<SvaraTuning>("just");
   const st = useRef({ centre: NaN, trace: [] as { t: number; m: number; v: number }[], lastClock: -1 });
   const ref = usePhosphor(({ ctx, w, h, dt }) => {
     tickSinging();
@@ -39,7 +43,7 @@ export function PianoRoll() {
       const cut = tele.clock - (w * NOW_AT) / SPEED - 1;
       while (s.trace.length && s.trace[0].t < cut) s.trace.shift();
     }
-    const left = 34;
+    const left = axis === "svara" ? 82 : 34;
     const tLeft = clock - ((w - left) * NOW_AT) / SPEED, tRight = clock + ((w - left) * (1 - NOW_AT)) / SPEED;
     const x = (t: number) => left + (t - tLeft) * SPEED;
     // follow the notes on screen (slowly), else rest on the keyboard's middle
@@ -55,9 +59,25 @@ export function PianoRoll() {
     const bottom = s.centre - SPAN / 2;
     const top = 6;
     const rowH = (h - top - 4) / SPAN;
-    const y = (m: number) => h - 4 - (m - bottom + 0.5) * rowH;
+    const y = (m: number) => axis === "svara"
+      ? top + lengthY(m, tonic, bottom, bottom + SPAN, Math.max(1,h-top-4))
+      : h - 4 - (m - bottom + 0.5) * rowH;
 
     // rows: a line at each C (named), dotted lines through the black keys
+    if (axis === "svara") {
+      let lastY = -Infinity;
+      // High notes have smaller lengths; draw in visual order, suppress overlapping labels only.
+      for (let i = Math.ceil(bottom + SPAN - tonic)+1; i >= Math.floor(bottom-tonic)-1; i--) {
+        const n=svaraAt(i,tonic,tuning), yc=y(n.midi);
+        if(yc<top || yc>h-4) continue;
+        const root=i%12===0;
+        seg(ctx,left,yc,w,yc,root?V.green:V.frame,root?1.3:0.7,{alpha:root?0.85:0.65});
+        if(yc-lastY>=12){
+          label(ctx,`${n.name}${n.octave===0?"":n.octave>0?`+${n.octave}`:n.octave}  ${n.length.toFixed(3)}`,4,yc+3,{size:9,color:root?V.green:TEXT.secondary,ls:0});
+          lastY=yc;
+        }
+      }
+    } else {
     const dotted = new Path2D();
     for (let m = Math.floor(bottom) - 1; m <= Math.ceil(bottom + SPAN) + 1; m++) {
       const pc = ((m % 12) + 12) % 12;
@@ -74,9 +94,10 @@ export function PianoRoll() {
       }
     }
     beam(ctx, dotted, V.frame, 1, { dash: [1, 5] });
+    }
 
     // notes
-    const barH = Math.max(4, rowH - 3);
+    const barH = axis === "svara" ? 5 : Math.max(4, rowH - 3);
     for (const n of roll.notes) {
       const t1 = n.t1 ?? clock;
       if (t1 < tLeft || n.t0 > tRight) continue;
@@ -121,5 +142,11 @@ export function PianoRoll() {
     const xn = left + (w - left) * NOW_AT;
     seg(ctx, xn, top, xn, h, V.white, 1, { dash: [3, 4], alpha: 0.6 });
   });
-  return <canvas ref={ref} className="instrument-canvas roll-canvas" aria-label="Piano roll: the notes played, their syllables, and the pitch actually sung" />;
+  return <div style={{display:"flex",flexDirection:"column",minHeight:0,flex:1}}>
+    <div style={{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center",padding:"4px 6px"}}>
+      <label>Scale <select value={axis} onChange={e=>setAxis(e.target.value==="piano"?"piano":"svara")}><option value="svara">Svara · string length</option><option value="piano">Piano · semitones</option></select></label>
+      {axis==="svara" && <><label>Sa <select value={tonic} onChange={e=>setTonic(Number(e.target.value))}>{Array.from({length:37},(_,i)=>i+36).map(m=><option key={m} value={m}>{NAMES[m%12]}{Math.floor(m/12)-1} · {midiHz(m).toFixed(1)} Hz</option>)}</select></label><label>Reference <select value={tuning} onChange={e=>setTuning(e.target.value==="equal"?"equal":"just")}><option value="just">5-limit ratios</option><option value="equal">12-TET</option></select></label><small>L / L(Sa) · guide only, amber = actual vocal pitch</small></>}
+    </div>
+    <canvas ref={ref} className="instrument-canvas roll-canvas" style={{flex:1,minHeight:140}} aria-label="Live scrolling pitch, score syllables, and actual voice on the selected scale" />
+  </div>;
 }
