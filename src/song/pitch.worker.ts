@@ -2,7 +2,9 @@
  * Runs in a Worker to avoid blocking the singing UI. No network or model downloads.
  * Inspired by YIN's cumulative-normalized difference, not a polyphonic transcriber.
  */
+import type { PitchPoint } from "./performance.ts";
 export interface PitchEvent {
+  pitchCurve?: PitchPoint[];
   midi: number;
   startSeconds: number;
   durationSeconds: number;
@@ -19,13 +21,13 @@ export function estimateMonophonicPitch(samples: Float32Array, sampleRate: numbe
   if (!(samples instanceof Float32Array) || !Number.isFinite(sampleRate) || sampleRate < 4000 || sampleRate > 48000) throw Error("Invalid signal");
   if (!samples.length) return [];
   const frameSize = 768;
-  const hop = Math.max(128, Math.round(sampleRate * 0.092));
+  const hop = Math.max(128, Math.round(sampleRate * 0.025));
   const lowLag = Math.ceil(sampleRate / 800);
   const highLag = Math.floor(sampleRate / 80);
   const usable = frameSize - highLag - 1;
   const frames: { start: number; pitch: number | null; clarity: number; level: number }[] = [];
   const totalFrames = Math.max(0, Math.floor((samples.length - frameSize) / hop));
-  const maxFrames = Math.min(totalFrames, 2500);
+  const maxFrames = Math.min(totalFrames, 7200);
   const diffs = new Float64Array(highLag + 1);
   let peak = 0;
   // First scan local RMS so near-silent frames do not generate arbitrary musical pitches.
@@ -56,14 +58,17 @@ export function estimateMonophonicPitch(samples: Float32Array, sampleRate: numbe
       if (tau >= lowLag && cumulative > 1e-10) {
         const cmnd = d * tau / cumulative;
         if (cmnd < best) { best = cmnd; choice = tau; }
-        if (cmnd < 0.16 && tau < highLag && diffs[tau] < diffs[tau - 1]) {
-          // The first credible valley usually represents the fundamental, not an octave overtone.
-          choice = tau; best = cmnd; break;
-        }
+        diffs[tau] = cmnd;
       }
     }
+    // First local minimum below the clarity threshold, then parabolic sub-sample refinement.
+    for(let tau=lowLag+1;tau<highLag;tau++){
+      if(diffs[tau]<0.16 && diffs[tau]<=diffs[tau-1] && diffs[tau]<=diffs[tau+1]){choice=tau;best=diffs[tau];break;}
+    }
     if (choice >= lowLag && best <= 0.27) {
-      const hz = sampleRate / choice;
+      const a=diffs[choice-1], c=diffs[choice+1], d=2*(a-2*best+c);
+      const shift=choice>lowLag&&choice<highLag&&Math.abs(d)>1e-9?Math.max(-.5,Math.min(.5,(a-c)/d)):0;
+      const hz = sampleRate / (choice+shift);
       const midi = 69 + 12 * Math.log2(hz / 440);
       if (midi >= 24 && midi <= 108 && Number.isFinite(midi)) {
         f.pitch = midi;
@@ -82,14 +87,21 @@ export function estimateMonophonicPitch(samples: Float32Array, sampleRate: numbe
   }
   const notes: PitchEvent[] = [];
   let start = -1, current = 0, scores: number[] = [], silent = 0;
+  let points:{t:number;hz:number;confidence:number}[]=[];
+  let budget=2400;
+  const capture=(f:typeof frames[number])=>{if(f.pitch!==null) points.push({t:f.start,hz:440*2**((f.pitch-69)/12),confidence:f.clarity});};
   const emit = (end: number) => {
     if (start < 0) return;
     const duration = end - start;
-    if (duration >= 0.16 && notes.length < 1500) {
+    if (duration >= 0.075 && notes.length < 1500) {
+      const count=Math.min(points.length,512,budget);
+      const selected=count>=2?Array.from({length:count},(_,k)=>points[Math.round(k*(points.length-1)/(count-1))]!):[];
+      const pitchCurve=selected.map(p=>({at:+Math.min(1,(p.t-start)/duration).toFixed(6),hz:+p.hz.toFixed(3),confidence:+p.confidence.toFixed(3)}));
+      budget-=pitchCurve.length;
       notes.push({ midi: Math.round(current), startSeconds: +start.toFixed(3), durationSeconds: +duration.toFixed(3),
-        confidence: +Math.min(1, scores.reduce((a,b)=>a+b,0) / Math.max(1,scores.length)).toFixed(3) });
+        confidence: +Math.min(1, scores.reduce((a,b)=>a+b,0) / Math.max(1,scores.length)).toFixed(3), ...(pitchCurve.length>=2?{pitchCurve}:{}) });
     }
-    start = -1; scores = []; silent = 0;
+    start = -1; scores = []; silent = 0;points=[];
   };
   for (let i = 0; i < frames.length; i++) {
     const f = frames[i], p = f.pitch === null ? null : Math.round(f.pitch);
@@ -100,11 +112,11 @@ export function estimateMonophonicPitch(samples: Float32Array, sampleRate: numbe
       }
       continue;
     }
-    if (start < 0) { start = f.start; current = p; scores = [f.clarity]; silent = 0; continue; }
-    if (Math.abs(p - current) > 0) {
-      emit(f.start); start = f.start; current = p; scores = [f.clarity]; silent = 0;
+    if (start < 0) { start = f.start; current = p; scores = [f.clarity]; silent = 0; capture(f); continue; }
+    if (Math.abs(p - current) > 3 || f.start-start>=2.5) {
+      emit(f.start); start = f.start; current = p; scores = [f.clarity]; silent = 0; capture(f);
     } else {
-      scores.push(f.clarity); silent = 0;
+      scores.push(f.clarity); silent = 0; capture(f);
     }
   }
   emit(frames.length ? frames[frames.length - 1].start + hop / sampleRate : 0);
@@ -120,7 +132,7 @@ if (typeof self !== "undefined" && typeof (self as unknown as Worker).postMessag
       const notes = estimateMonophonicPitch(samples, sampleRate, f =>
         self.postMessage({ type: "progress", id, percent: Math.round(f * 100) } satisfies PitchResponse));
       self.postMessage({ type: "result", id, notes, analyzedSeconds: samples.length / sampleRate,
-        quality: "Single-pitch rough estimate; polyphony, accompaniment and lyrics are not recovered" } satisfies PitchResponse);
+        quality: "Continuous dominant-pitch estimate; polyphony, accompaniment and lyrics are not recovered" } satisfies PitchResponse);
     } catch (err) {
       self.postMessage({ type: "error", id, message: err instanceof Error ? err.message : String(err) } satisfies PitchResponse);
     }
