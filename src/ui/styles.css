@@ -2600,3 +2600,16 @@ input[type="range"]::-moz-range-thumb {
  .topbar-right .volume{max-width:100%;min-width:0}
  .global-recorder{max-width:100%;flex:0 1 auto}
 }
+
+
+/* Editable target contour stays in normal flow, including the narrow phone layout. */
+.ornament-panel { margin: 0 0 8px; min-width: 0; border: 1px solid #637d81; border-radius: 6px; }
+.ornament-panel summary { cursor: pointer; padding: 10px 12px; font-weight: 600; }
+.ornament-inner { padding: 8px 12px 12px; display: grid; gap: 8px; min-width: 0; }
+.ornament-inner label { display: grid; gap: 4px; min-width: 0; }
+.ornament-inner select, .ornament-inner textarea { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; color: inherit; background: #29353b; border: 1px solid #758d90; border-radius: 4px; padding: 6px; }
+.ornament-inner input[type="range"] { width: 100%; min-width: 0; }
+.ornament-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 8px 12px; }
+.ornament-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+.ornament-inner button { font: inherit; padding: 6px 10px; border: 1px solid #758d90; border-radius: 4px; color: inherit; background: #29464a; cursor: pointer; }
+.ornament-inner small { line-height: 1.4; }
