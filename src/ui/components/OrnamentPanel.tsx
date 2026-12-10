@@ -3,7 +3,7 @@ import { ORNAMENTS, preset, getOrnament, setOrnament, centsAt, type OrnamentId, 
 
 export function OrnamentPanel() {
   const [s, setS] = useState(getOrnament);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState(() => getOrnament().points.join(", "));
   const [error, setError] = useState("");
   const change = (next: OrnamentSettings) => { setS(next); setOrnament(next); setError(""); };
   const patch = (v: Partial<OrnamentSettings>) => change({ ...s, ...v });
@@ -23,7 +23,7 @@ export function OrnamentPanel() {
     const r = e.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     const y = Math.max(-1, Math.min(1, 1 - 2 * (e.clientY - r.top) / r.height));
-    const points = [...s.points];
+    const points = [...getOrnament().points];
     const i = Math.round(x * (points.length - 1));
     points[i] = i === points.length - 1 ? 0 : +y.toFixed(3);
     patch({ points });
@@ -68,7 +68,7 @@ export function OrnamentPanel() {
         <div className="ornament-buttons"><button type="button" onClick={custom}>Edit a copy</button><button type="button" onClick={() => select(s.id)}>Reset contour</button><button type="button" onClick={() => select("none")}>Plain / off</button></div>
         {s.id === "custom" && <>
           <small>Draw on the graph or type normalized points. The final point returns to zero. For a fall at the end, put the dip just before the final point.</small>
-          <label>Custom points (−1 to +1)<textarea rows={3} value={draft || s.points.join(", ")} onChange={e => setDraft(e.target.value)} /></label>
+          <label>Custom points (−1 to +1)<textarea rows={3} value={draft} onChange={e => setDraft(e.target.value)} /></label>
           <button type="button" onClick={applyPoints}>Apply points</button>
           {error && <p role="alert">{error}</p>}
         </>}
