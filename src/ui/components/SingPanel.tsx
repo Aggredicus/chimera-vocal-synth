@@ -1,3 +1,4 @@
+import { OrnamentPanel } from "./OrnamentPanel.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store.ts";
 import { useSing, playTune, stopSinging, soundingSyllable, sungNow, TUNES } from "../singing.ts";
@@ -274,6 +275,7 @@ export function SingRight() {
     <div className="right right-sing">
       <SingActions />
       <Screen className="s-studio" title="Song studio" sub="Local · import / analyze / edit / animate">
+        <OrnamentPanel />
         <SongStudio />
       </Screen>
       <Screen className="s-roll" title="Pitch">
