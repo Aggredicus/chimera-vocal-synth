@@ -8,6 +8,7 @@
  * and sent as one score. The words, tune, tempo and key are kept on the device.
  */
 import { create } from "zustand";
+import { getOrnament, ornamentGestures } from "./ornaments.ts";
 import { engine } from "../audio/AudioEngine.ts";
 import { g2p } from "./speech.ts";
 import { lyricsToSyllables, type Syllable } from "../wasm/engine.ts";
@@ -219,7 +220,7 @@ function startNote(syl: Syllable, midi: number, velocity: number, body: BodyMix,
   const gs: Gesture[] = planNoteOn(syl, midi, { body, vibrato: useSing.getState().vibrato, tag, legatoFrom: from ? { syl: from.syl, midi: from.midi } : undefined });
   const breath = breathFor(velocity);
   for (const g of gs) if (g.targets.breath !== undefined) g.targets = { ...g.targets, breath: g.targets.breath * breath };
-  engine.scheduleGestures(gs);
+  engine.scheduleGestures(ornamentGestures(gs, getOrnament()));
   sounding = { midi, syl, tag, note: addNote(midi, t, text) };
 }
 
@@ -228,7 +229,7 @@ function glide(midi: number, text: string): void {
   const s = sounding!;
   const t = now();
   engine.release(s.tag + 1);
-  engine.scheduleGestures(planMelisma(midi, { vibrato: useSing.getState().vibrato, tag: s.tag }));
+  engine.scheduleGestures(ornamentGestures(planMelisma(midi, { vibrato: useSing.getState().vibrato, tag: s.tag }), getOrnament()));
   s.note.t1 = t;
   s.midi = midi;
   s.note = addNote(midi, t, text);
@@ -352,7 +353,7 @@ export async function playTune(id: string, body: BodyMix, ready?: () => Promise<
     t += n.beats * beat;
     return [a, t];
   });
-  const planId = engine.schedule({ gestures: plan.gestures, segments: plan.segments, end: plan.end });
+  const planId = engine.schedule({ gestures: ornamentGestures(plan.gestures, getOrnament(), plan.segments), segments: plan.segments, end: plan.end });
   const parent: number[] = [];
   notes.forEach((n, i) => parent.push(n.syl.melisma && i > 0 ? parent[i - 1] : i));
   const shown = parent.map((p) => written(notes[p].syl));
@@ -385,7 +386,7 @@ export async function playPerformance(score: PerformanceScore, body: BodyMix,
   const times = notes.map((n): [number,number] => {
     const a = t; t += n.beats * beat; return [a, t];
   });
-  const planId = engine.schedule({ gestures: plan.gestures, segments: plan.segments, end: plan.end });
+  const planId = engine.schedule({ gestures: ornamentGestures(plan.gestures, getOrnament(), plan.segments), segments: plan.segments, end: plan.end });
   const parent: number[] = [];
   notes.forEach((n, i) => parent.push(n.syl.melisma && i > 0 ? parent[i - 1] : i));
   const shown = parent.map((p) => written(notes[p].syl));
