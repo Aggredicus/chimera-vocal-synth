@@ -35,6 +35,7 @@ for tests and the `chimera` CLI.
   pitch roll; consonants land before the beat. Lyrics can be English, Korean (Hangul: one block per
   note, with Korean sound rules) or Russian; each language is a front end
   ([docs/language-front-ends.md](docs/language-front-ends.md)).
+- **Vocal ornamentation (Sing)**: select Meend, Kan Swar, Khatka, Andolan, Gamak, Murki, scoop, fall, or trill; adjust cents, duration, cycles, direction and interpolation. Draw a custom contour or enter normalized points, then play the Sing keyboard or perform a tune/imported score. Targets return to the written pitch, run once per eligible vowel and are smoothed by the physical engine. Plain/off leaves the original planner unchanged. These are pitch-only experiments, not authoritative rāga-specific performances.
 - **Beatbox**: pads and a step sequencer, every drum an articulatory gesture.
 - **Duet** (`?show=<id>`): two 3D heads replay a pre-rendered song.
 
