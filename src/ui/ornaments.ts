@@ -76,8 +76,8 @@ export function ornamentGestures(
     const duration = Math.min(span, clamp(settings.ms, 120, 3000) / 1000);
     const n = Math.min(48, extra, Math.max(6, Math.ceil(duration / .025)));
     const step = duration / n;
-    const cross = Math.min(.012, step * .65);
     const hasTail = span - duration > .001;
+    const cross = Math.min(.012, step * .65, hasTail ? span - duration : Infinity);
     // Last target is the original pitch: settle smoothly even for custom curves.
     for (let i = 0; i < n; i++) {
       const t0 = g.t0 + step * i;
